@@ -2,7 +2,7 @@
 
 Este es el **Terminal de Punto de Venta (TPV / POS)** de **OurMarket**, una aplicación moderna y optimizada construida con **React**, **Vite** y **Redux Toolkit**. Permite gestionar transacciones, controlar sesiones de caja, realizar cobros, facturar e interactuar en tiempo real con el servidor de la tienda.
 
-El sistema está diseñado con una interfaz táctil amigable para cajeros y vendedores, soportando tanto la lectura rápida mediante escáneres de códigos de barras como la búsqueda manual.
+El sistema está diseñado con una interfaz táctil amigable para cajeros y vendedores, soportando tanto la lectura rápida mediante escáneres de códigos de barras como la búsqueda manual. 
 
 ---
 
