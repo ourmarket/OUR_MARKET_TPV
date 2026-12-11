@@ -16,18 +16,23 @@ export const ResumeDetails = ({ data }) => {
   const [closeSession, { isLoading: l1, isError: e1 }] =
     usePutCashierSessionMutation();
 
+  const validOrders = useMemo(
+    () => (data?.orders || []).filter(Boolean),
+    [data?.orders]
+  );
+
   const payments = useMemo(
-    () => data.orders.map((order) => order.payment),
-    [data.orders]
+    () => validOrders.map((order) => order?.payment || {}),
+    [validOrders]
   );
 
   const { cash, transfer, debt } = useMemo(
     () =>
       payments.reduce(
         (acc, curr) => ({
-          cash: acc.cash + curr.cash,
-          transfer: acc.transfer + curr.transfer,
-          debt: acc.debt + curr.debt,
+          cash: acc.cash + (curr?.cash || 0),
+          transfer: acc.transfer + (curr?.transfer || 0),
+          debt: acc.debt + (curr?.debt || 0),
         }),
         { cash: 0, transfer: 0, debt: 0 }
       ),
@@ -35,13 +40,13 @@ export const ResumeDetails = ({ data }) => {
   );
 
   const unPaidOrders = useMemo(
-    () => data.orders.filter((order) => !order.paid).length,
-    [data.orders]
+    () => validOrders.filter((order) => !order.paid).length,
+    [validOrders]
   );
 
   const paidOrders = useMemo(
-    () => data.orders.filter((order) => order.paid).length,
-    [data.orders]
+    () => validOrders.filter((order) => order.paid).length,
+    [validOrders]
   );
 
   const handleFishSession = async () => {
@@ -124,7 +129,7 @@ export const ResumeDetails = ({ data }) => {
 
         <div className={styles.container__detail__row}>
           <p>Cantidad de ordenes</p>
-          <h4>{data.orders.length}</h4>
+          <h4>{validOrders.length}</h4>
         </div>
         <div className={styles.container__detail__row}>
           <p>Ordenes pagas</p>

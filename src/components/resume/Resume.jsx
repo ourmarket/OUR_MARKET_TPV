@@ -89,14 +89,14 @@ const columns = [
 
 export const Resume = ({ data }) => {
   const table = useReactTable({
-    data: data.map((order) => ({
+    data: (data || []).filter(Boolean).map((order) => ({
       ...order,
       deliveryDate: dateToLocalDate(order.deliveryDate),
       client: `${order.shippingAddress?.name || "Consumidor"} ${order.shippingAddress?.lastName || "Final"}`,
       total: formatPrice(order.total),
-      cash: formatPrice(order.payment.cash),
-      transfer: formatPrice(order.payment.transfer),
-      debt: formatPrice(order.payment.debt),
+      cash: formatPrice(order.payment?.cash || 0),
+      transfer: formatPrice(order.payment?.transfer || 0),
+      debt: formatPrice(order.payment?.debt || 0),
     })),
     columns,
     getCoreRowModel: getCoreRowModel(),
