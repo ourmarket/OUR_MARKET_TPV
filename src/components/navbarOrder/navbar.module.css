@@ -1,18 +1,23 @@
 .navbar {
-  height: 70px;
-  background-color: var(--color-grey);
+  flex-shrink: 0;
+  height: var(--tpv-bar-height);
+  background: var(--gradient-chrome);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px;
-  border-bottom: 1px solid #ccc;
+  gap: 0.6rem;
+  padding: 0 clamp(0.75rem, 1.3vw, 1.25rem);
 }
+
 .navbar h2 {
-  color: white;
+  color: #ffffff;
   text-align: center;
-  letter-spacing: 3px;
-  font-size: 25px;
+  letter-spacing: 0.08em;
+  font-size: clamp(1rem, 1.5vw, 1.35rem);
+  font-weight: 800;
+  text-transform: uppercase;
 }
+
 .navbar_title {
   flex: 1;
   width: 100%;
@@ -21,13 +26,24 @@
 }
 
 .btn_menu {
-  height: 50px;
-  background-color: transparent;
-  border: none;
-  margin-right: 20px;
-  color: white;
+  height: clamp(2.25rem, 5vh, 2.85rem);
+  width: clamp(2.25rem, 5vh, 2.85rem);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  color: var(--yellow-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, border-color 0.15s;
 }
+
+.btn_menu:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--yellow-bright);
+}
+
 .btn_menu svg {
-  height: 30px;
-  width: 30px;
+  height: clamp(1.2rem, 1.8vw, 1.55rem);
+  width: clamp(1.2rem, 1.8vw, 1.55rem);
 }

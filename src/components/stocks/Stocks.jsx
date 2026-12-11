@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import styles from "./products.module.css";
 import { IoMdArrowBack } from "react-icons/io";
 import { useDispatch } from "react-redux";
-import { addProduct } from "../../redux/orderSlice";
-import { clearSearchOfert, updateOfert } from "../../redux/ofertsSlice";
+import { clearSearchOfert } from "../../redux/ofertsSlice";
+import { openScaleModalForAdd } from "../../redux/uiSlice";
 import { formatQuantity } from "../../utils/formatQuantity";
 import { v4 as uuidv4 } from "uuid";
 
@@ -36,17 +36,12 @@ export const Stocks = ({ ofert, stock: stockActual }) => {
     };
 
     dispatch(
-      addProduct({
+      openScaleModalForAdd({
         product,
         maxStock: stocks,
+        ofertId: ofert._id,
       })
     );
-    dispatch(
-      updateOfert({
-        id: ofert._id,
-      })
-    );
-    navigate("/");
   };
   return (
     <div className={styles.main_products}>

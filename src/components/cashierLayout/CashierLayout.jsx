@@ -13,6 +13,7 @@ import { Local } from "../selectClient/Local";
 import { Selector } from "../selectClient/Selector";
 import { Pagination } from "../pagination/Pagination";
 import { LoginSessionCashier } from "../loginSessionCashier/LoginSessionCashier";
+import { ScaleModal } from "../scale/ScaleModal";
 
 export const CashierLayout = ({ children }) => {
   const {
@@ -22,6 +23,7 @@ export const CashierLayout = ({ children }) => {
     selector,
     selectLocalOrder,
     selectDeliveryOrder,
+    scaleModal,
   } = useSelector((store) => store.ui);
   const { sessionCashier } = useSelector((store) => store.user);
   return (
@@ -30,6 +32,7 @@ export const CashierLayout = ({ children }) => {
       {cashOut && <CashOut />}
       {popupProducts && <PopupProducts />}
       {keypad && <Keypad />}
+      {scaleModal && <ScaleModal />}
       {selector && <Selector />}
       {selectLocalOrder && <Local />}
       {selectDeliveryOrder && <Delivery />}

@@ -13,13 +13,13 @@ export const Receipt = () => {
   const { selectOrder } = useSelector((store) => store.ordersList);
   const { superUserData } = useSelector((store) => store.auth);
   return (
-    <div style={{ width: "50%" }}>
+    <div className="receipt__wrapper">
       {/* button to trigger printing of target component */}
       <ReactToPrint
         trigger={() => (
-          <button id="receipt__btn">
+          <button type="button" id="receipt__btn">
             <AiOutlinePrinter />
-            Imprimir ticket
+            <span>Imprimir ticket</span>
           </button>
         )}
         content={() => componentRef}
@@ -75,9 +75,12 @@ class Ticket extends React.Component {
           <div className="body-ticket">
             <div className="products">
               {this.props.selectOrder.orderItems
-                .filter((item) => item.visible)
+                .filter((item) => item.visible !== false)
                 .map((product) => (
-                  <div className="products__item" key={product._id}>
+                  <div
+                    className="products__item"
+                    key={product._id || product.uniqueId}
+                  >
                     <div>
                       <p>
                         {`${product.description}. (${

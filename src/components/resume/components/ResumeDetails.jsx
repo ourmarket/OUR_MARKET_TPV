@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { usePutCashierSessionMutation } from "../../../api/apiCashierSession";
 import { useDispatch } from "react-redux";
 import { finishSession } from "../../../redux/userSlice";
+import { IS_SINGLE_CASHIER_MODE } from "../../../config/tpvMode";
 
 export const ResumeDetails = ({ data }) => {
   const dispatch = useDispatch();
@@ -71,7 +72,7 @@ export const ResumeDetails = ({ data }) => {
 
         if (res.data?.ok) {
           dispatch(finishSession());
-          navigate("/caja");
+          navigate(IS_SINGLE_CASHIER_MODE ? "/" : "/caja");
         }
       }
     });

@@ -9,21 +9,37 @@ import { Menu } from "../menu/Menu";
 import { Local } from "../selectClient/Local";
 import { Delivery } from "../selectClient/Delivery";
 import { Selector } from "../selectClient/Selector";
+import { ScaleModal } from "../scale/ScaleModal";
+import { CashOut } from "../cashOut/CashOut";
+import { LoginSessionCashier } from "../loginSessionCashier/LoginSessionCashier";
+import { IS_SINGLE_CASHIER_MODE } from "../../config/tpvMode";
 
 export const HomeLayout = ({ children }) => {
-  const { keypad, selector, selectLocalOrder, selectDeliveryOrder } =
-    useSelector((store) => store.ui);
+  const {
+    keypad,
+    cashOut,
+    selector,
+    selectLocalOrder,
+    selectDeliveryOrder,
+    scaleModal,
+  } = useSelector((store) => store.ui);
+  const { sessionCashier } = useSelector((store) => store.user);
+
+  const needsCashierSession = IS_SINGLE_CASHIER_MODE && !sessionCashier;
+
   return (
     <>
       <Menu />
+      {cashOut && <CashOut />}
       {keypad && <Keypad />}
+      {scaleModal && <ScaleModal />}
       {selector && <Selector />}
       {selectLocalOrder && <Local />}
       {selectDeliveryOrder && <Delivery />}
       <section className={styles.container}>
         <div className={styles.products_container}>
           <Navbar />
-          {children}
+          {needsCashierSession ? <LoginSessionCashier /> : children}
           <Pagination />
         </div>
         <div className={styles.ticket_container}>

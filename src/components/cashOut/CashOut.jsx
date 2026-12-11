@@ -11,18 +11,30 @@ import {
   openKeypad,
 } from "../../redux/uiSlice";
 import { AiOutlineCheck, AiOutlineClose } from "react-icons/ai";
+import {
+  FaMoneyBillWave,
+  FaUniversity,
+  FaFileInvoiceDollar,
+  FaShoppingBag,
+  FaUser,
+  FaStar,
+} from "react-icons/fa";
 import { formatPrice } from "../../utils/formatPrice";
 import { Receipt } from "../receipt/Receipt";
 import { usePutOrderMutation } from "../../api/apiOrder";
+import { usePostOrderMutation } from "../../api/apiOfert";
 import { useGetClientQuery, useGetConfigQuery } from "../../api/apiClient";
 import Swal from "sweetalert2";
 import {
   clearOrdersList,
   clearPayment,
+  clearSelectOrder,
   setCash,
   setDebt,
   setTransfer,
 } from "../../redux/ordersSlice";
+import { clearCart } from "../../redux/orderSlice";
+import { useNavigate } from "react-router-dom";
 import { CgKeyboard } from "react-icons/cg";
 import { usePutCashierSessionMutation } from "../../api/apiCashierSession";
 
@@ -30,80 +42,137 @@ export const CashOut = () => {
   const { selectOrder, payment } = useSelector((store) => store.ordersList);
   const { user } = useSelector((store) => store.auth);
   const { sessionCashier } = useSelector((store) => store.user);
-  const id = selectOrder._id;
+  const isDirectCheckout = Boolean(selectOrder?.isDirectCheckout);
+  const id = selectOrder?._id;
 
   const dispatch = useDispatch();
+  const navigate = useNavigate();
 
-  const [sendOrder, { isLoading: l1, isError: e1 }] = usePutOrderMutation();
-
-  const [updateSession, { isLoading: l3, isError: e3 }] =
-    usePutCashierSessionMutation();
+  const [sendOrder, { isLoading: l1 }] = usePutOrderMutation();
+  const [createDirectOrder, { isLoading: l2 }] = usePostOrderMutation();
+  const [updateSession, { isLoading: l3 }] = usePutCashierSessionMutation();
 
   // --- LÓGICA DE CANJE DE PUNTOS ---
   const [usePoints, setUsePoints] = useState(false);
 
-  // Obtener puntos más recientes de este cliente
   const { data: clientResponse } = useGetClientQuery(selectOrder?.client?._id, {
     skip: !selectOrder?.client?._id,
   });
   const clientPoints = clientResponse?.data?.client?.points || 0;
 
-  // Obtener tasa de canje configurada en el sistema
   const { data: configResponse } = useGetConfigQuery();
   const conversionRate = configResponse?.config?.pointsConversionRate || 10;
 
-  // Calcular descuento equivalente y puntos a utilizar (sin exceder el total de la orden)
-  const pointsDiscount = usePoints ? Math.min(clientPoints / conversionRate, selectOrder.total) : 0;
-  const pointsUsed = usePoints ? Math.min(clientPoints, selectOrder.total * conversionRate) : 0;
+  const pointsDiscount = usePoints
+    ? Math.min(clientPoints / conversionRate, selectOrder.total)
+    : 0;
+  const pointsUsed = usePoints
+    ? Math.min(clientPoints, selectOrder.total * conversionRate)
+    : 0;
 
-  const finalTotal = selectOrder.total - pointsDiscount;
+  const roundMoney = (val) => Math.round(Number(val || 0) * 100) / 100;
+  const finalTotal = roundMoney(selectOrder.total - pointsDiscount);
+  const totalEntered = roundMoney(
+    +payment.cash + +payment.transfer + +payment.debt
+  );
+  const remaining = roundMoney(finalTotal - totalEntered);
+  const isExact = Math.abs(remaining) <= 0.01;
+  const isOver = remaining < -0.01;
   // ---------------------------------
 
-  const handleKeyPress = (event) => {
-    if (event.key === "Escape") {
-      dispatch(closeCashOut());
-    }
-  };
-  useEffect(() => {
-    window.addEventListener("keydown", handleKeyPress);
+  const visibleItems = selectOrder.orderItems.filter(
+    (item) => item.visible !== false
+  );
 
+  const clientDisplayName = `${
+    selectOrder.shippingAddress?.name || "Consumidor"
+  } ${selectOrder.shippingAddress?.lastName || "Final"}`.trim();
+
+  const handleClose = () => {
+    dispatch(closeCashOut());
+    dispatch(clearPayment());
+  };
+
+  useEffect(() => {
+    const handleKeyPress = (event) => {
+      if (event.key === "Escape") {
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyPress);
     return () => {
       window.removeEventListener("keydown", handleKeyPress);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const sanitizeAmountInput = (rawValue) => {
+    const cleaned = String(rawValue).replace(/^0+(?=\d)/, "");
+    return cleaned;
+  };
+
+  const handleAmountFocus = (e, setter) => {
+    if (e.target.value === "" || Number(e.target.value) === 0) {
+      dispatch(setter(""));
+    } else {
+      e.target.select();
+    }
+  };
+
+  const handleAmountBlur = (e, setter) => {
+    if (e.target.value === "") {
+      dispatch(setter(0));
+    }
+  };
+
   const handlerCash = () => {
-    const rest = finalTotal - payment.transfer - payment.debt;
+    const rest = Math.max(
+      0,
+      roundMoney(finalTotal - +payment.transfer - +payment.debt)
+    );
     dispatch(setCash(rest));
   };
   const handlerTransfer = () => {
-    const rest = finalTotal - payment.cash - payment.debt;
+    const rest = Math.max(
+      0,
+      roundMoney(finalTotal - +payment.cash - +payment.debt)
+    );
     dispatch(setTransfer(rest));
   };
   const handlerDebt = () => {
-    const rest = finalTotal - payment.transfer - payment.cash;
-
+    if (!selectOrder.client) {
+      return Swal.fire({
+        position: "center",
+        icon: "info",
+        title: "Solo clientes registrados",
+        text: "Para registrar deuda, asigná un cliente registrado a la venta.",
+        confirmButtonColor: "#018eb2",
+      });
+    }
+    const rest = Math.max(
+      0,
+      roundMoney(finalTotal - +payment.transfer - +payment.cash)
+    );
     dispatch(setDebt(rest));
   };
 
   const handleConfirmOrder = async () => {
-    if (+payment.cash + +payment.transfer + +payment.debt > finalTotal) {
+    if (totalEntered > finalTotal + 0.01) {
       return Swal.fire({
         position: "center",
         icon: "error",
-        title: `La suma del total de pagos(${formatPrice(
-          +payment.cash + +payment.transfer + +payment.debt
+        title: `La suma de pagos (${formatPrice(
+          totalEntered
         )}) supera el total de la orden`,
         showConfirmButton: true,
         confirmButtonColor: "#d33",
       });
     }
-    if (+payment.cash + +payment.transfer + +payment.debt === 0 && finalTotal > 0) {
+    if (totalEntered === 0 && finalTotal > 0) {
       return Swal.fire({
         position: "center",
         icon: "error",
-        title: `El monto total pagos no puede ser 0, si la orden no se abonara, complete el total en "DEUDA"`,
+        title: `El monto total de pagos no puede ser 0. Si la orden no se abona, completá el total en "DEUDA".`,
         showConfirmButton: true,
         confirmButtonColor: "#d33",
       });
@@ -118,26 +187,28 @@ export const CashOut = () => {
         confirmButtonColor: "#d33",
       });
     }
-    if (
-      +payment.cash + +payment.transfer + +payment.debt !==
-      +finalTotal
-    ) {
+    if (Math.abs(totalEntered - finalTotal) > 0.01) {
       return Swal.fire({
         position: "center",
         icon: "error",
-        title: `La suma de monto total pagos (${formatPrice(
-          +payment.cash + +payment.transfer + +payment.debt
-        )}) no coincide con el total de la orden`,
+        title: `La suma de pagos (${formatPrice(
+          totalEntered
+        )}) no coincide con el total (${formatPrice(finalTotal)})`,
         showConfirmButton: true,
         confirmButtonColor: "#d33",
       });
     }
+
+    const isPaid =
+      Math.abs(roundMoney(+payment.cash + +payment.transfer) - finalTotal) <=
+      0.01;
+
     const order = {
-      userCashier: user, // id del usuario cajero
-      userSeller: selectOrder.userSeller,
+      userCashier: user,
+      userSeller: selectOrder.userSeller || user,
       client: selectOrder.client?._id || selectOrder.client || null,
       userId: selectOrder.userId?._id || selectOrder.userId || null,
-      cashierMode: false, // cambiamos a false porque va a db definitivamente
+      cashierMode: false,
       receiptId: selectOrder?.receiptId,
 
       orderItems: selectOrder.orderItems.map((product) => ({
@@ -150,23 +221,24 @@ export const CashOut = () => {
         totalQuantity: product.totalQuantity,
         totalPrice: product.totalPrice,
         unitPrice: product.unitPrice,
-        unitCost: product.unitCost,
+        unitCost: product.unitCost || 0,
         stockId: null,
-        stockData: product.stockData,
+        stockData: product.stockData || [],
       })),
 
       shippingAddress: selectOrder.shippingAddress,
 
-      deliveryTruck: selectOrder.deliveryTruck,
-      employee: null, //este esta de mas, borrar
-      deliveryZone: selectOrder.deliveryZone,
+      deliveryTruck: selectOrder.deliveryTruck || null,
+      employee: null,
+      deliveryZone: selectOrder.deliveryZone || null,
       numberOfItems: selectOrder.numberOfItems,
-      tax: selectOrder.tax,
+      tax: selectOrder.tax || 0,
       subTotal: selectOrder.subTotal,
-      total: finalTotal, // Enviamos el total final ajustado con descuento
+      // En POST /orders/local el backend resta pointsDiscount de body.total; en PUT /orders/:id se envía finalTotal
+      total: isDirectCheckout ? selectOrder.total : finalTotal,
 
-      status: "Entregado", // Entregado
-      active: false, //solo si es de reparto
+      status: "Entregado",
+      active: false,
 
       commentary: "",
 
@@ -176,272 +248,373 @@ export const CashOut = () => {
         debt: +payment.debt,
       },
 
-      paid: +payment.cash + +payment.transfer === finalTotal,
+      paid: isPaid,
       discount: pointsDiscount,
       pointsUsed: pointsUsed,
       pointsDiscount: pointsDiscount,
 
       deliveryDate: new Date(),
 
-      state: true, // cambiar en producción
+      state: true,
     };
 
-    console.log(order);
+    try {
+      let savedOrderId = id;
+      if (isDirectCheckout) {
+        const res = await createDirectOrder(order).unwrap();
+        savedOrderId = res?.data?.order?._id;
+      } else {
+        await sendOrder({ id, ...order }).unwrap();
+      }
 
-    await sendOrder({ id, ...order });
+      if (sessionCashier && savedOrderId) {
+        await updateSession({
+          id: sessionCashier,
+          newOrderId: savedOrderId,
+        }).unwrap();
+      }
 
-    //guardar la orden en la sesión del cajero
-
-    await updateSession({ id: sessionCashier, newOrderId: id });
-
-    if (!e1 && !e3) {
-      //close
       dispatch(closeCashOut());
-      //confirm
       Swal.fire({
         position: "center",
         icon: "success",
         title: "Orden cobrada con éxito",
         showConfirmButton: false,
-        timer: 2500,
+        timer: 1800,
       });
-      //clear state
-      dispatch(clearOrdersList(id));
-      dispatch(clearPayment());
-    }
-  };
 
-  useEffect(() => {
-    if (e1)
+      if (isDirectCheckout) {
+        dispatch(clearCart());
+        dispatch(clearSelectOrder());
+        dispatch(clearPayment());
+        navigate("/");
+      } else {
+        dispatch(clearOrdersList(id));
+        dispatch(clearPayment());
+      }
+    } catch (err) {
+      console.error(err);
       Swal.fire({
         position: "center",
         icon: "error",
         title: "Error",
-        text: "Ha ocurrido un error, orden no enviada",
+        text: err?.data?.msg || "Ha ocurrido un error, orden no cobrada",
         showConfirmButton: false,
         timer: 2500,
       });
-  }, [e1, e3]);
+    }
+  };
+
+  const isSubmitting = l1 || l2 || l3;
 
   return (
     <section className={styles.container}>
       <div className={styles.window_container}>
-        <div className={styles.nav}>
+        {/* Header superior */}
+        <header className={styles.nav}>
+          <div className={styles.nav_left}>
+            <div className={styles.nav_title_group}>
+              <FaShoppingBag className={styles.nav_icon} />
+              <h2>Cobro de Venta</h2>
+            </div>
+            <span className={styles.header_pill}>
+              <FaUser /> {clientDisplayName}
+            </span>
+            <span className={styles.header_pill_muted}>
+              {visibleItems.length}{" "}
+              {visibleItems.length === 1 ? "producto" : "productos"}
+            </span>
+          </div>
+
           <button
+            type="button"
             className={styles.close}
-            onClick={() => {
-              dispatch(closeCashOut());
-              dispatch(clearPayment());
-            }}
+            onClick={handleClose}
+            title="Cerrar (Esc)"
           >
             <AiOutlineClose />
+            <span>Cancelar</span>
           </button>
-        </div>
-        <div className={styles.products}>
-          <div className={styles.titles}>
-            <div className={styles.col1}>
-              <h3>Cantidad</h3>
-            </div>
-            <div className={styles.col2}>
-              <h3>Producto</h3>
-            </div>
-            <div className={styles.col3}>
-              <h3>$ Unidad</h3>
-            </div>
-            <div className={styles.col4}>
-              <h3>Total</h3>
-            </div>
-          </div>
-          {selectOrder.orderItems
-            .filter((item) => item.visible)
-            .map((product) => {
-              return (
-                <div className={styles.product} key={product._id}>
-                  <div className={styles.col1}>
-                    <h3>{product.totalQuantity} unid.</h3>
-                  </div>
-                  <div className={styles.col2}>
-                    <h3>{product.name}</h3>
-                  </div>
-                  <div className={styles.col3}>
-                    <h3>{formatPrice(product.unitPrice)}</h3>
-                  </div>
-                  <div className={styles.col4}>
-                    <h3>{formatPrice(product.totalPrice)}</h3>
-                  </div>
-                </div>
-              );
-            })}
+        </header>
 
-          <div className={styles.data}>
-            <div className={styles.totals}>
-              <div className={styles.row}>
-                <h3>Cliente</h3>
-                <h3>{`${selectOrder.shippingAddress?.name || "Consumidor"} ${selectOrder.shippingAddress?.lastName || "Final"}`}</h3>
+        {/* Cuerpo dividido en 2 columnas adaptables */}
+        <div className={styles.body_grid}>
+          {/* COLUMNA IZQUIERDA: Lista de productos + Totales */}
+          <div className={styles.left_panel}>
+            <div className={styles.table_card}>
+              <div className={styles.titles}>
+                <span className={styles.col1}>Cant.</span>
+                <span className={styles.col2}>Producto</span>
+                <span className={styles.col3}>$ Unit.</span>
+                <span className={styles.col4}>Total</span>
               </div>
 
-              {/* Módulo visual de canje de puntos de fidelidad */}
-              {selectOrder.client && (
-                <div 
-                  className={styles.row} 
-                  style={{ 
-                    backgroundColor: "rgba(0, 150, 136, 0.08)", 
-                    borderRadius: "8px", 
-                    padding: "10px 14px", 
-                    margin: "8px 0",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-start",
-                    gap: "6px",
-                    width: "100%"
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
-                    <span style={{ fontSize: "14px", fontWeight: "700", color: "#00796b" }}>
-                      Puntos Disponibles: {clientPoints} pts
-                    </span>
-                    {clientPoints > 0 && (
-                      <span style={{ fontSize: "13px", color: "#444", fontWeight: "600" }}>
-                        (Equivale a -{formatPrice(clientPoints / conversionRate)})
+              <div className={styles.products_scroll}>
+                {visibleItems.map((product) => (
+                  <div
+                    className={styles.product_row}
+                    key={product._id || product.uniqueId}
+                  >
+                    <span className={styles.col1}>
+                      <span className={styles.qty_badge}>
+                        {product.totalQuantity}
                       </span>
-                    )}
+                    </span>
+                    <span className={styles.col2}>
+                      {product.description || product.name}
+                    </span>
+                    <span className={styles.col3}>
+                      {formatPrice(product.unitPrice)}
+                    </span>
+                    <span className={styles.col4}>
+                      {formatPrice(product.totalPrice)}
+                    </span>
                   </div>
-                  
-                  {clientPoints > 0 ? (
-                    <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", width: "100%", fontSize: "14px", fontWeight: "500", marginTop: "2px" }}>
-                      <input 
-                        type="checkbox" 
-                        checked={usePoints} 
-                        onChange={(e) => {
-                          setUsePoints(e.target.checked);
-                          // Limpiamos los pagos cargados para evitar montos descuadrados tras aplicar el descuento
-                          dispatch(clearPayment());
-                        }}
-                        style={{ width: "18px", height: "18px", cursor: "pointer" }}
-                      />
-                      <span style={{ color: "#333" }}>Canjear puntos en esta compra</span>
-                    </label>
-                  ) : (
-                    <div style={{ fontSize: "12.5px", color: "#555", fontStyle: "italic", marginTop: "2px", fontWeight: "500" }}>
-                      ¡Este cliente acumulará puntos con el pago de esta compra!
-                    </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Puntos de fidelidad (solo clientes registrados) */}
+            {selectOrder.client && (
+              <div className={styles.points_card}>
+                <div className={styles.points_header}>
+                  <span className={styles.points_title}>
+                    <FaStar /> Puntos disponibles: {clientPoints} pts
+                  </span>
+                  {clientPoints > 0 && (
+                    <span className={styles.points_equiv}>
+                      Equivale a -{formatPrice(clientPoints / conversionRate)}
+                    </span>
                   )}
                 </div>
-              )}
 
-              <div className={styles.row}>
-                <h3>Subtotal</h3>
-                <h3>{formatPrice(selectOrder.subTotal)}</h3>
+                {clientPoints > 0 ? (
+                  <label className={styles.points_toggle}>
+                    <input
+                      type="checkbox"
+                      checked={usePoints}
+                      onChange={(e) => {
+                        setUsePoints(e.target.checked);
+                        dispatch(clearPayment());
+                      }}
+                    />
+                    <span>Canjear puntos en esta compra</span>
+                  </label>
+                ) : (
+                  <p className={styles.points_hint}>
+                    Este cliente acumulará puntos al abonar esta compra.
+                  </p>
+                )}
               </div>
-              <div className={styles.row}>
-                <h3>Envío</h3>
-                <h3>{formatPrice(selectOrder.tax)}</h3>
+            )}
+
+            {/* Resumen de importes */}
+            <div className={styles.summary_card}>
+              <div className={styles.summary_row}>
+                <span>Subtotal</span>
+                <span>{formatPrice(selectOrder.subTotal)}</span>
+              </div>
+              <div className={styles.summary_row}>
+                <span>Envío</span>
+                <span>{formatPrice(selectOrder.tax || 0)}</span>
               </div>
               {pointsDiscount > 0 && (
-                <div className={styles.row} style={{ color: "green", fontWeight: "bold" }}>
-                  <h3>Descuento Puntos</h3>
-                  <h3>-{formatPrice(pointsDiscount)}</h3>
+                <div className={`${styles.summary_row} ${styles.discount_row}`}>
+                  <span>Descuento por puntos</span>
+                  <span>-{formatPrice(pointsDiscount)}</span>
                 </div>
               )}
-              <div
-                className={styles.row}
-                style={{ fontSize: "30px", letterSpacing: "3px" }}
-              >
-                <h3>Total</h3>
-                <h3>{formatPrice(finalTotal)}</h3>
+              <div className={styles.total_row}>
+                <span>TOTAL A COBRAR</span>
+                <strong>{formatPrice(finalTotal)}</strong>
               </div>
             </div>
-            <div className={styles.data_entry}>
-              <div className={styles.input_container}>
+          </div>
+
+          {/* COLUMNA DERECHA: Estado de pago + Medios de pago + Botones finales */}
+          <div className={styles.right_panel}>
+            {/* Barra de estado en tiempo real */}
+            <div className={styles.status_strip}>
+              <div className={styles.status_kpi}>
+                <span>Total</span>
+                <strong>{formatPrice(finalTotal)}</strong>
+              </div>
+              <div className={styles.status_kpi}>
+                <span>Ingresado</span>
+                <strong>{formatPrice(totalEntered)}</strong>
+              </div>
+              <div
+                className={`${styles.status_kpi} ${
+                  isExact
+                    ? styles.kpi_ok
+                    : isOver
+                    ? styles.kpi_error
+                    : styles.kpi_pending
+                }`}
+              >
+                <span>
+                  {isExact
+                    ? "Estado"
+                    : isOver
+                    ? "Excedente"
+                    : "Falta cubrir"}
+                </span>
+                <strong>
+                  {isExact
+                    ? "Completo"
+                    : formatPrice(Math.abs(remaining))}
+                </strong>
+              </div>
+            </div>
+
+            {/* Medios de pago */}
+            <div className={styles.payment_methods}>
+              {/* Efectivo */}
+              <div className={`${styles.method_card} ${styles.method_cash}`}>
+                <div className={styles.method_header}>
+                  <span className={styles.method_label}>
+                    <FaMoneyBillWave /> Efectivo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlerCash}
+                    className={styles.btn_fill_cash}
+                  >
+                    Completar en efectivo
+                  </button>
+                </div>
                 <div className={styles.input_wrapper}>
+                  <span className={styles.currency_prefix}>$</span>
                   <input
                     type="number"
-                    placeholder="Pago en efectivo"
-                    style={{ outlineColor: "green" }}
+                    placeholder="0"
                     autoFocus
-                    //defaultValue={0}
-                    value={payment.cash}
-                    onChange={(e) => dispatch(setCash(e.target.value))}
+                    value={payment.cash === 0 ? "" : payment.cash}
+                    onFocus={(e) => handleAmountFocus(e, setCash)}
+                    onBlur={(e) => handleAmountBlur(e, setCash)}
+                    onChange={(e) =>
+                      dispatch(setCash(sanitizeAmountInput(e.target.value)))
+                    }
                   />
                   <button
+                    type="button"
                     className={styles.btn_keypad}
                     onClick={() => {
                       dispatch(openKeypad());
                       dispatch(keypadModeCash());
                     }}
+                    title="Abrir teclado táctil"
                   >
                     <CgKeyboard />
                   </button>
                 </div>
-                <button onClick={handlerCash} className={styles.btn_cash}>
-                  $ Efectivo
-                </button>
               </div>
-              <div className={styles.input_container}>
+
+              {/* Transferencia */}
+              <div
+                className={`${styles.method_card} ${styles.method_transfer}`}
+              >
+                <div className={styles.method_header}>
+                  <span className={styles.method_label}>
+                    <FaUniversity /> Transferencia
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlerTransfer}
+                    className={styles.btn_fill_transfer}
+                  >
+                    Completar en transferencia
+                  </button>
+                </div>
                 <div className={styles.input_wrapper}>
+                  <span className={styles.currency_prefix}>$</span>
                   <input
                     type="number"
-                    placeholder="Pago en transferencia"
-                    style={{ outlineColor: "green" }}
-                    value={payment.transfer}
-                    onChange={(e) => dispatch(setTransfer(e.target.value))}
+                    placeholder="0"
+                    value={payment.transfer === 0 ? "" : payment.transfer}
+                    onFocus={(e) => handleAmountFocus(e, setTransfer)}
+                    onBlur={(e) => handleAmountBlur(e, setTransfer)}
+                    onChange={(e) =>
+                      dispatch(setTransfer(sanitizeAmountInput(e.target.value)))
+                    }
                   />
                   <button
+                    type="button"
                     className={styles.btn_keypad}
                     onClick={() => {
                       dispatch(openKeypad());
                       dispatch(keypadModeTransfer());
                     }}
+                    title="Abrir teclado táctil"
                   >
                     <CgKeyboard />
                   </button>
                 </div>
-                <button onClick={handlerTransfer} className={styles.btn_cash}>
-                  $ Transferencia
-                </button>
               </div>
-              <div className={styles.input_container}>
+
+              {/* Deuda */}
+              <div
+                className={`${styles.method_card} ${styles.method_debt} ${
+                  !selectOrder.client ? styles.method_disabled : ""
+                }`}
+              >
+                <div className={styles.method_header}>
+                  <span className={styles.method_label}>
+                    <FaFileInvoiceDollar /> Deuda / Cuenta corriente
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlerDebt}
+                    className={styles.btn_fill_debt}
+                    disabled={!selectOrder.client}
+                  >
+                    {selectOrder.client
+                      ? "Cargar como deuda"
+                      : "Requiere cliente"}
+                  </button>
+                </div>
                 <div className={styles.input_wrapper}>
+                  <span className={styles.currency_prefix}>$</span>
                   <input
                     type="number"
-                    placeholder="Deuda de compra"
-                    style={{ outlineColor: "red" }}
-                    value={payment.debt}
-                    onChange={(e) => dispatch(setDebt(e.target.value))}
+                    placeholder="0"
+                    disabled={!selectOrder.client}
+                    value={payment.debt === 0 ? "" : payment.debt}
+                    onFocus={(e) => handleAmountFocus(e, setDebt)}
+                    onBlur={(e) => handleAmountBlur(e, setDebt)}
+                    onChange={(e) =>
+                      dispatch(setDebt(sanitizeAmountInput(e.target.value)))
+                    }
                   />
                   <button
+                    type="button"
                     className={styles.btn_keypad}
+                    disabled={!selectOrder.client}
                     onClick={() => {
                       dispatch(openKeypad());
                       dispatch(keypadModeDebt());
                     }}
+                    title="Abrir teclado táctil"
                   >
                     <CgKeyboard />
                   </button>
                 </div>
-                <button id={styles.btn_debt} onClick={handlerDebt}>
-                  $ Deuda
-                </button>
               </div>
             </div>
+
+            {/* Acciones finales */}
             <div className={styles.send_order}>
               <Receipt />
 
               <button
-                className={`btn-load ${l1 || l3 ? "button--loading" : ""}`}
+                className={`${styles.btn_confirm} btn-load ${
+                  isSubmitting ? "button--loading" : ""
+                }`}
                 type="submit"
                 onClick={handleConfirmOrder}
-                disabled={l1}
-                style={{ width: "50%" }}
+                disabled={isSubmitting}
               >
-                <span
-                  className="button__text"
-                  style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                >
+                <span className="button__text">
                   <AiOutlineCheck />
                   Confirmar compra
                 </span>

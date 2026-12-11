@@ -3,10 +3,10 @@ import { useDispatch, useSelector } from "react-redux";
 import styles from "./ticket.module.css";
 import {
   keypadModePrice,
-  keypadModeQuantityCashier,
   openCashOut,
   openKeypad,
   openLocalOrder,
+  openScaleModalForEdit,
 } from "../../redux/uiSlice";
 import { formatPrice } from "../../utils/formatPrice";
 import {
@@ -18,6 +18,8 @@ import {
 import Swal from "sweetalert2";
 import { useDeleteOrderMutation } from "../../api/apiOrder";
 import { useEffect } from "react";
+import { FaEdit } from "react-icons/fa";
+import { useScale } from "../../context/ScaleContext";
 
 const Product = ({ product }) => {
   const { activeProduct } = useSelector((store) => store.ordersList);
@@ -57,6 +59,7 @@ const Product = ({ product }) => {
 
 export const OrderDetail = () => {
   const dispatch = useDispatch();
+  const { status: scaleStatus } = useScale();
   const { selectOrder, activeProduct } = useSelector(
     (store) => store.ordersList
   );
@@ -126,13 +129,20 @@ export const OrderDetail = () => {
       <div className={styles.navbar}>
         <button
           className={styles.ticket_btn_quantity}
-          onClick={() => {
-            dispatch(openKeypad());
-            dispatch(keypadModeQuantityCashier());
-          }}
+          onClick={() => dispatch(openScaleModalForEdit())}
           disabled={!activeProduct ? true : false}
+          title={
+            scaleStatus === "connected"
+              ? "Editar cantidad o pesar con balanza (Balanza conectada)"
+              : "Editar cantidad o peso"
+          }
         >
-          Cantidad
+          <span
+            className={`${styles.scale_dot} ${
+              scaleStatus === "connected" ? styles.scale_dot_connected : ""
+            }`}
+          />
+          <FaEdit /> Editar
         </button>
         <button
           className={styles.ticket_code}

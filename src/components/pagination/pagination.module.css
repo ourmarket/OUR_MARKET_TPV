@@ -1,63 +1,88 @@
 .products_pagination {
   position: absolute;
-  height: 70px;
-  background-color: var(--color-grey);
+  height: var(--tpv-bar-height);
+  background: var(--gradient-chrome);
   bottom: 0;
-  width: 100%;
-  padding: 0 30px 0 20px;
-  color: var(--color-white);
+  left: 0;
+  right: 0;
+  padding: 0 clamp(0.75rem, 1.5vw, 1.4rem);
+  color: #ffffff;
+  border-top: 1px solid var(--border-subtle);
+  z-index: 4;
 }
+
 .products_pagination_flex {
   display: flex;
   align-items: center;
   height: 100%;
-  font-size: 22px;
   justify-content: space-between;
+  gap: 0.75rem;
 }
+
 .products_pagination_flex svg {
-  width: 35px;
-  height: 35px;
+  width: clamp(1.35rem, 2vw, 1.75rem);
+  height: clamp(1.35rem, 2vw, 1.75rem);
+  color: var(--text-secondary);
+  transition: color 0.15s, transform 0.12s;
 }
+
 .products_pagination_flex svg:hover {
   cursor: pointer;
+  color: var(--yellow-bright);
+  transform: scale(1.1);
 }
+
 .flex {
   display: flex;
-  gap: 40px;
+  align-items: center;
+  gap: clamp(1rem, 2.2vw, 2rem);
 }
 
 .products_pagination_buttons {
   display: flex;
-  gap: 10px;
+  gap: clamp(0.45rem, 0.8vw, 0.7rem);
 }
 
 .products_pagination_btn {
-  background: var(--gradient-grey2);
-  color: var(--color-white);
-  border: none;
-  padding: 20px;
-  border-radius: 10px;
-  font-size: 16px;
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  height: clamp(2.35rem, 5.2vh, 2.95rem);
+  padding: 0 clamp(0.8rem, 1.4vw, 1.35rem);
+  border-radius: 0.55rem;
+  font-size: clamp(0.76rem, 1vw, 0.92rem);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 2px;
+  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-width: 120px;
+  gap: 0.45rem;
+  min-width: clamp(95px, 9vw, 130px);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
+
+.products_pagination_btn:hover {
+  background-color: var(--bg-hover);
+  color: #ffffff;
+  border-color: var(--border-strong);
+}
+
 .products_pagination_btn_active {
   background: var(--gradient-primary);
-  color: var(--color-white);
-  border: none;
-  padding: 20px;
-  border-radius: 10px;
-  font-size: 16px;
+  color: #090909;
+  border: 1px solid var(--yellow-bright);
+  height: clamp(2.35rem, 5.2vh, 2.95rem);
+  padding: 0 clamp(0.8rem, 1.4vw, 1.35rem);
+  border-radius: 0.55rem;
+  font-size: clamp(0.76rem, 1vw, 0.92rem);
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 2px;
+  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-width: 120px;
+  gap: 0.45rem;
+  min-width: clamp(95px, 9vw, 130px);
+  box-shadow: 0 3px 12px var(--yellow-glow);
 }

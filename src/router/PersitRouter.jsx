@@ -27,7 +27,12 @@ function PersistLogin() {
       }
     };
 
-    !token ? verifyRefreshToken() : setIsLoading(false);
+    if (!token) {
+      verifyRefreshToken();
+    } else {
+      dispatch(refreshSession());
+      setIsLoading(false);
+    }
 
     return () => (isMounted = false);
   }, []);

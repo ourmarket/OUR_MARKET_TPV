@@ -6,9 +6,11 @@ import { Resume } from "../components/resume/Resume";
 import { ResumeDetails } from "../components/resume/components/ResumeDetails";
 import { useGetCashierSessionQuery } from "../api/apiCashierSession";
 import Loading from "../components/loading/Loading";
+import { ScaleModal } from "../components/scale/ScaleModal";
 
 export const ResumePage = () => {
   const { sessionCashier } = useSelector((store) => store.user);
+  const { scaleModal } = useSelector((store) => store.ui);
   const { data, isLoading, isError } = useGetCashierSessionQuery({
     id: sessionCashier,
     orders: "all",
@@ -17,7 +19,15 @@ export const ResumePage = () => {
   return (
     <>
       <Menu />
-      <main style={{ display: "flex", height: "100vh", width: "100%" }}>
+      {scaleModal && <ScaleModal />}
+      <main
+        style={{
+          display: "flex",
+          height: "100dvh",
+          width: "100%",
+          backgroundColor: "#101010",
+        }}
+      >
         <div style={{ width: "70%", position: "relative" }}>
           <NavbarOrder />
           {isLoading && <Loading />}
@@ -26,7 +36,7 @@ export const ResumePage = () => {
 
           <Pagination />
         </div>
-        <div style={{ width: "30%", borderLeft: "1px solid #ccc" }}>
+        <div style={{ width: "30%", borderLeft: "1px solid #2e2e2e" }}>
           {data && <ResumeDetails data={data.data} />}
         </div>
       </main>

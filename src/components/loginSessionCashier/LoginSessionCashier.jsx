@@ -28,7 +28,7 @@ export const LoginSessionCashier = () => {
 
 const FormSession = ({ user }) => {
   const [cashier, setCashier] = useState(`${user.name} ${user.lastName}`);
-  const [cash, setCash] = useState(0);
+  const [cash, setCash] = useState("");
   const dispatch = useDispatch();
 
   const [newSessionCashier, { isLoading, isError, error }] =
@@ -38,7 +38,7 @@ const FormSession = ({ user }) => {
     setCashier(e.target.value);
   };
   const handleCashChange = (e) => {
-    setCash(e.target.value);
+    setCash(e.target.value.replace(/^0+(?=\d)/, ""));
   };
 
   const handleSubmit = async (e) => {
@@ -48,7 +48,7 @@ const FormSession = ({ user }) => {
       sessionId: uuidv4(),
       user: user._id,
       role: user.role,
-      initialCash: cash,
+      initialCash: Number(cash) || 0,
       finalCash: 0,
 
       payment: {
@@ -90,6 +90,7 @@ const FormSession = ({ user }) => {
           <input
             type="number"
             autoFocus
+            placeholder="0"
             value={cash}
             onChange={handleCashChange}
           />

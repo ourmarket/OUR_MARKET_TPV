@@ -51,7 +51,7 @@ export const ofertApi = apiSlice.injectEndpoints({
         method: "post",
         body: newOrders,
       }),
-      invalidatesTags: ["orders"],
+      invalidatesTags: ["orders", "oferts"],
       extraOptions: { maxRetries: 0 },
     }),
   }),

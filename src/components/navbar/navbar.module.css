@@ -1,77 +1,131 @@
 .navbar {
-  height: 70px;
-  background-color: var(--color-grey);
+  flex-shrink: 0;
+  height: var(--tpv-bar-height);
+  background: var(--gradient-chrome);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px;
+  gap: clamp(0.4rem, 0.7vw, 0.65rem);
+  padding: 0 clamp(0.75rem, 1.3vw, 1.25rem);
+  z-index: 4;
 }
 
 .navbar_btn {
-  height: 50px;
-  width: 50px;
-  font-size: 20px;
+  height: clamp(2.25rem, 5vh, 2.85rem);
+  min-width: clamp(2.4rem, 3.6vw, 3rem);
+  padding: 0 0.55rem;
+  font-size: clamp(0.82rem, 1.1vw, 0.98rem);
+  font-weight: 700;
   cursor: pointer;
-  border: none;
-  border-radius: 5px;
-  background: var(--gradient-grey1);
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
+
+.navbar_btn:hover {
+  background-color: var(--bg-hover);
+  color: #ffffff;
+  border-color: var(--border-strong);
+}
+
 .navbar_btn_active {
-  height: 50px;
-  width: 50px;
-  font-size: 20px;
+  height: clamp(2.25rem, 5vh, 2.85rem);
+  min-width: clamp(2.4rem, 3.6vw, 3rem);
+  padding: 0 0.55rem;
+  font-size: clamp(0.82rem, 1.1vw, 0.98rem);
+  font-weight: 800;
   cursor: pointer;
-  background: var(--gradient-primary2);
-  color: white;
-  border: none;
-  border-radius: 5px;
+  background: var(--gradient-primary);
+  color: #090909;
+  border: 1px solid var(--yellow-bright);
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 10px var(--yellow-glow);
 }
+
 .navbar_input {
-  height: 50px;
-  padding: 0 10px;
+  height: clamp(2.25rem, 5vh, 2.85rem);
+  padding: 0 clamp(0.7rem, 1.1vw, 1rem);
   flex: 1;
-  font-size: 22px;
+  min-width: 0;
+  font-size: clamp(0.9rem, 1.25vw, 1.1rem);
+  font-weight: 500;
+  color: #ffffff;
+  background-color: var(--bg-surface);
   outline: none;
-  border: none;
-  border-radius: 5px;
+  border: 1.5px solid var(--border-default);
+  border-radius: 0.55rem;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.navbar_input:focus {
+  background-color: var(--bg-card);
+  border-color: var(--yellow-bright);
+  box-shadow: 0 0 0 3px var(--yellow-tint);
+}
+
+.navbar_input::placeholder {
+  color: var(--text-muted);
 }
 
 .dropdown {
-  background-color: white;
+  background-color: var(--bg-surface);
   display: flex;
   flex-direction: column;
-  border: 1px solid gray;
+  border: 1px solid var(--border-strong);
   position: absolute;
-  top: 70px;
-  left: 0;
-  width: 100%;
-  z-index: 5;
-  border-radius: 10px;
+  top: var(--tpv-bar-height);
+  left: clamp(0.75rem, 1.3vw, 1.25rem);
+  right: clamp(0.75rem, 1.3vw, 1.25rem);
+  z-index: 15;
+  border-radius: 0 0 0.75rem 0.75rem;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
 }
 
 .dropdown:empty {
   border: none;
   height: 0;
+  box-shadow: none;
 }
 
 .dropdown_row {
   cursor: pointer;
   text-align: start;
-  padding: 8px 10px;
-  font-size: 20px;
+  padding: clamp(0.55rem, 1vh, 0.75rem) 1rem;
+  font-size: clamp(0.88rem, 1.15vw, 1.02rem);
+  font-weight: 500;
+  color: #f5f5f5;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color 0.12s, color 0.12s;
 }
+
 .dropdown_row:hover {
-  cursor: pointer;
-  background-color: #ccc;
+  background-color: var(--yellow-tint);
+  color: var(--yellow-bright);
 }
+
 .btn_menu {
-  height: 50px;
-  background-color: transparent;
-  border: none;
-  margin-right: 20px;
-  color: white;
+  height: clamp(2.25rem, 5vh, 2.85rem);
+  width: clamp(2.25rem, 5vh, 2.85rem);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  margin-right: clamp(0.25rem, 0.6vw, 0.6rem);
+  color: var(--yellow-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, border-color 0.15s;
 }
+
+.btn_menu:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--yellow-bright);
+}
+
 .btn_menu svg {
-  height: 30px;
-  width: 30px;
+  height: clamp(1.2rem, 1.8vw, 1.55rem);
+  width: clamp(1.2rem, 1.8vw, 1.55rem);
 }

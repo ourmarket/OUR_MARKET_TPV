@@ -13,6 +13,10 @@ const uiSlice = createSlice({
     selectLocalOrder: false,
     selectDeliveryOrder: false,
     windows: "ventas", //ventas, caja
+    scaleModal: false,
+    scaleModalTab: "scale", // scale | manual | config
+    scaleModalMode: "edit", // add | edit | config
+    pendingProduct: null, // { product, maxStock, ofertId }
   },
   reducers: {
     openKeypad: (state) => {
@@ -86,6 +90,35 @@ const uiSlice = createSlice({
     sellMode: (state) => {
       state.windows = "ventas";
     },
+    openScaleModal: (state) => {
+      state.scaleModal = true;
+      state.scaleModalMode = "edit";
+      state.scaleModalTab = "scale";
+      state.pendingProduct = null;
+    },
+    openScaleModalForAdd: (state, action) => {
+      state.scaleModal = true;
+      state.scaleModalMode = "add";
+      state.pendingProduct = action.payload;
+    },
+    openScaleModalForEdit: (state) => {
+      state.scaleModal = true;
+      state.scaleModalMode = "edit";
+      state.pendingProduct = null;
+    },
+    openScaleConfig: (state) => {
+      state.scaleModal = true;
+      state.scaleModalMode = "config";
+      state.scaleModalTab = "config";
+      state.pendingProduct = null;
+    },
+    closeScaleModal: (state) => {
+      state.scaleModal = false;
+      state.pendingProduct = null;
+    },
+    setScaleModalTab: (state, action) => {
+      state.scaleModalTab = action.payload;
+    },
   },
 });
 
@@ -113,5 +146,11 @@ export const {
   closeDeliveryOrder,
   cashMode,
   sellMode,
+  openScaleModal,
+  openScaleModalForAdd,
+  openScaleModalForEdit,
+  openScaleConfig,
+  closeScaleModal,
+  setScaleModalTab,
 } = uiSlice.actions;
 export default uiSlice.reducer;

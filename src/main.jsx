@@ -4,6 +4,7 @@ import "./index.css";
 import { Provider } from "react-redux";
 import { store } from "./redux/store.js";
 import { SocketProvider } from "./context/SocketContext.jsx";
+import { ScaleProvider } from "./context/ScaleContext.jsx";
 
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
@@ -13,7 +14,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   <GoogleOAuthProvider clientId={clientId}>
     <Provider store={store}>
       <SocketProvider>
-        <App />
+        <ScaleProvider>
+          <App />
+        </ScaleProvider>
       </SocketProvider>
     </Provider>
   </GoogleOAuthProvider>

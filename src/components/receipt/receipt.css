@@ -43,13 +43,32 @@
   font-size: 14px;
   font-family: "Roboto Condensed", sans-serif;
   font-weight: 700;
+  color: #000000;
+  background-color: #ffffff;
+}
+.container-ticket * {
+  color: #000000;
+  font-family: "Roboto Condensed", sans-serif;
 }
 .container-ticket .ticket {
   cursor: default;
   position: relative;
-  background: #fff;
+  background: #ffffff;
+  color: #000000;
   padding: 3mm;
   width: 80mm;
+}
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+  .container-ticket,
+  .container-ticket * {
+    color: #000000 !important;
+  }
 }
 .container-ticket .ticket .head-ticket {
   text-align: center;
@@ -120,22 +139,36 @@
   font-size: 18px;
 }
 
+.receipt__wrapper {
+  flex: 1;
+  display: flex;
+}
+
 #receipt__btn {
-  padding: 15px;
+  padding: clamp(0.6rem, 1.2vh, 0.95rem) clamp(0.7rem, 1.2vw, 1.1rem);
   width: 100%;
-  font-size: 20px;
+  height: 100%;
+  font-size: clamp(0.84rem, 1.15vw, 1.02rem);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 2px;
-  background: var(--gradient-red);
-  color: rgb(255, 255, 255);
-  border: 1px solid rgb(210, 0, 0);
+  letter-spacing: 0.06em;
+  background-color: #242424;
+  color: #ffffff;
+  border: 1px solid #444444;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  gap: 0.5rem;
+  border-radius: 0.65rem;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+#receipt__btn:hover {
+  background-color: #303030;
+  border-color: #facc15;
+  color: #facc15;
 }
 #receipt__btn svg {
-  height: 30px;
-  width: 30px;
-  margin-right: 10px;
+  height: clamp(1.15rem, 1.5vw, 1.45rem);
+  width: clamp(1.15rem, 1.5vw, 1.45rem);
+  flex-shrink: 0;
 }

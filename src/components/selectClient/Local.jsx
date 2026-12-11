@@ -96,20 +96,11 @@ export const Local = () => {
           x
         </button>
         <h2>Orden local</h2>
-        <div style={{ textAlign: "center", marginBottom: "10px" }}>
+        <div style={{ textAlign: "center", marginBottom: "12px" }}>
           <button
             type="button"
             onClick={handleConsumidorFinal}
-            style={{
-              backgroundColor: "#f5f5f5",
-              color: "#05839b",
-              border: "1px solid #05839b",
-              borderRadius: "4px",
-              padding: "6px 14px",
-              fontSize: "13px",
-              cursor: "pointer",
-              fontWeight: "600",
-            }}
+            className={styles.btn_consumidor_final}
           >
             Venta a Consumidor Final (sin cliente)
           </button>
@@ -138,7 +129,7 @@ export const Local = () => {
 
         <div className={styles.dropdown}>
           {!value && allClients.length > 0 && (
-            <div style={{ padding: '8px 12px', fontSize: '12px', color: '#666', backgroundColor: '#f0f0f0', fontWeight: 'bold' }}>
+            <div className={styles.dropdown_header}>
               Registrados recientemente
             </div>
           )}

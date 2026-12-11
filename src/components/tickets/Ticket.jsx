@@ -2,10 +2,10 @@
 import { useDispatch, useSelector } from "react-redux";
 import styles from "./ticket.module.css";
 import {
-  keypadModeQuantity,
+  openCashOut,
   openDeliveryOrder,
-  openKeypad,
   openLocalOrder,
+  openScaleModalForEdit,
   openSelector,
 } from "../../redux/uiSlice";
 import {
@@ -16,6 +16,8 @@ import {
   deleteProduct,
   setActiveProduct,
 } from "../../redux/orderSlice";
+import { addSelectOrder } from "../../redux/ordersSlice";
+import { IS_SINGLE_CASHIER_MODE } from "../../config/tpvMode";
 import { formatPrice } from "../../utils/formatPrice";
 import { v4 as uuidv4 } from "uuid";
 import Swal from "sweetalert2";
@@ -23,9 +25,10 @@ import { usePostOrderMutation } from "../../api/apiOfert";
 import { useContext, useEffect } from "react";
 import { SocketContext } from "../../context/SocketContext";
 import { AiOutlineDelete } from "react-icons/ai";
-import { GoNumber } from "react-icons/go";
 import { useNavigate } from "react-router-dom";
 import { BsTruck } from "react-icons/bs";
+import { FaEdit } from "react-icons/fa";
+import { useScale } from "../../context/ScaleContext";
 
 const Product = ({ product }) => {
   const { active } = useSelector((store) => store.order);
@@ -69,6 +72,7 @@ export const Ticket = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { socket } = useContext(SocketContext);
+  const { status: scaleStatus } = useScale();
 
   const {
     products,
@@ -82,21 +86,28 @@ export const Ticket = () => {
   } = useSelector((store) => store.order);
 
   const { user } = useSelector((store) => store.auth);
+  const { sessionCashier } = useSelector((store) => store.user);
 
   const [sendOrder, { isLoading: l1, isError: e1 }] = usePostOrderMutation();
+
+  const isDirectCashierCheckout = IS_SINGLE_CASHIER_MODE && !deliveryTruck;
 
   const handleDelete = () => {
     dispatch(deleteProduct(active));
   };
 
-  const handleSendOrder = async () => {
+  const buildOrderPayload = () => {
     const isConsumidorFinal = !client;
-    const order = {
-      userCashier: deliveryTruck ? user : null, // id del usuario cajero
+    return {
+      userCashier: deliveryTruck || isDirectCashierCheckout ? user : null, // id del usuario cajero
       userSeller: user, // id del usuario vendedor
-      client: client ? (deliveryTruck ? client.client?._id || client._id : client._id) : null, // Id del cliente o null
+      client: client
+        ? deliveryTruck
+          ? client.client?._id || client._id
+          : client._id
+        : null, // Id del cliente o null
       userId: client?.user?._id || null,
-      cashierMode: !deliveryTruck ? true : false, // para ser vista por el cajero al buscar en db
+      cashierMode: !deliveryTruck && !isDirectCashierCheckout ? true : false, // para ser vista por el cajero al buscar en db
       receiptId: Date.now(),
 
       orderItems: products.map((item) => ({
@@ -120,7 +131,9 @@ export const Ticket = () => {
         name: client?.user?.name || "Consumidor",
         lastName: client?.user?.lastName || "Final",
         phone: client?.user?.phone || null,
-        address: shippingAddress?.address || (isConsumidorFinal ? "Venta en local" : null),
+        address:
+          shippingAddress?.address ||
+          (isConsumidorFinal ? "Venta en local" : null),
         flor: shippingAddress?.flor || null,
         department: shippingAddress?.department || null,
         city: shippingAddress?.city || null,
@@ -163,10 +176,36 @@ export const Ticket = () => {
         : "Consumidor Final",
       date: new Date(),
     };
+  };
+
+  const handleOpenDirectCashOut = () => {
+    if (!sessionCashier) {
+      return Swal.fire({
+        position: "center",
+        icon: "warning",
+        title: "Caja cerrada",
+        text: "Primero realizá la apertura de caja para poder cobrar.",
+        confirmButtonColor: "#018eb2",
+      });
+    }
+
+    const draftOrder = buildOrderPayload();
+    dispatch(
+      addSelectOrder({
+        ...draftOrder,
+        client: client || null,
+        isDirectCheckout: true,
+      })
+    );
+    dispatch(openCashOut());
+  };
+
+  const handleSendOrder = async () => {
+    const order = buildOrderPayload();
     console.log(order);
     const res1 = await sendOrder(order);
 
-    if (!e1) {
+    if (!e1 && res1?.data?.data?.order) {
       socket.emit("order", res1.data.data.order);
 
       if (deliveryTruck) {
@@ -215,14 +254,21 @@ export const Ticket = () => {
           <AiOutlineDelete /> Borrar
         </button>
         <button
-          className={styles.ticket_btn_quantity}
-          onClick={() => {
-            dispatch(openKeypad());
-            dispatch(keypadModeQuantity());
-          }}
+          className={styles.ticket_btn_edit}
+          onClick={() => dispatch(openScaleModalForEdit())}
           disabled={!active ? true : false}
+          title={
+            scaleStatus === "connected"
+              ? "Editar cantidad o pesar con balanza (Balanza conectada)"
+              : "Editar cantidad o peso"
+          }
         >
-          <GoNumber /> Cantidad
+          <span
+            className={`${styles.scale_dot} ${
+              scaleStatus === "connected" ? styles.scale_dot_connected : ""
+            }`}
+          />
+          <FaEdit /> Editar
         </button>
       </div>
       <div className={styles.products}>
@@ -326,11 +372,22 @@ export const Ticket = () => {
           <button
             className={`btn-load ${l1 ? "button--loading" : ""}`}
             type="submit"
-            onClick={handleSendOrder}
-            disabled={!products || products.length === 0 || l1}
+            onClick={
+              isDirectCashierCheckout
+                ? handleOpenDirectCashOut
+                : handleSendOrder
+            }
+            disabled={
+              !products ||
+              products.length === 0 ||
+              l1 ||
+              (IS_SINGLE_CASHIER_MODE && !sessionCashier)
+            }
             style={{ width: "50%", padding: "20px" }}
           >
-            <span className="button__text">Enviar</span>
+            <span className="button__text">
+              {isDirectCashierCheckout ? "$ Cobrar" : "Enviar"}
+            </span>
           </button>
           <button
             className={styles.ticket_btn_cancel}

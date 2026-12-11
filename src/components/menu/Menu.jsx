@@ -1,16 +1,19 @@
 import { useDispatch, useSelector } from "react-redux";
 import styles from "./menu.module.css";
-import { closeMenu } from "../../redux/uiSlice";
+import { closeMenu, openScaleConfig } from "../../redux/uiSlice";
 import { Link } from "react-router-dom";
 import { logOut } from "../../redux/authSlice";
 import { useSocket } from "../../hooks/useSocket";
 import { apiSlice } from "../../api/apiSlice";
 import { finishSession } from "../../redux/userSlice";
 import { useLogoutMutation } from "../../api/apiAuth";
+import { useScale } from "../../context/ScaleContext";
+import { IS_SINGLE_CASHIER_MODE } from "../../config/tpvMode";
 
 export const Menu = () => {
   const dispatch = useDispatch();
   const { disconnectSocket } = useSocket();
+  const { status: scaleStatus } = useScale();
   const { menu } = useSelector((store) => store.ui);
   const { sessionCashier } = useSelector((store) => store.user);
 
@@ -42,17 +45,35 @@ export const Menu = () => {
         </div>
       </div>
       <ul className={styles.menu_list}>
-        <Link to={"/"} onClick={() => dispatch(closeMenu())}>
-          <li>Modo Vendedor</li>
-        </Link>
-        <Link to={"/caja"} onClick={() => dispatch(closeMenu())}>
-          <li>Modo Cajero</li>
-        </Link>
+        {IS_SINGLE_CASHIER_MODE ? (
+          <Link to={"/"} onClick={() => dispatch(closeMenu())}>
+            <li>Punto de Venta (Cajero)</li>
+          </Link>
+        ) : (
+          <>
+            <Link to={"/"} onClick={() => dispatch(closeMenu())}>
+              <li>Modo Vendedor</li>
+            </Link>
+            <Link to={"/caja"} onClick={() => dispatch(closeMenu())}>
+              <li>Modo Cajero</li>
+            </Link>
+          </>
+        )}
         {sessionCashier && (
           <Link to={"/caja/resumen"} onClick={() => dispatch(closeMenu())}>
             <li>Resumen Caja</li>
           </Link>
         )}
+
+        <li
+          onClick={() => {
+            dispatch(closeMenu());
+            dispatch(openScaleConfig());
+          }}
+        >
+          Configurar Balanza (
+          {scaleStatus === "connected" ? "Conectada" : "Desconectada"})
+        </li>
 
         <li>
           <a
