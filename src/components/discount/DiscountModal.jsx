@@ -462,6 +462,9 @@ export const DiscountModal = () => {
   // Botones rápidos de porcentaje respetando el tope configurado
   const quickPercentages = useMemo(() => {
     const base = [2, 5, 8, 10];
+    if (maxDiscountPercent >= 25) {
+      base.push(25);
+    }
     if (
       maxDiscountPercent > 0 &&
       !base.includes(maxDiscountPercent) &&
@@ -1104,7 +1107,7 @@ export const DiscountModal = () => {
               </div>
 
               <div className={styles.presets_row}>
-                {[5, 10, 15, 20, 25].map((preset) => (
+                {[5, 10, 15, 20, 25, 50].map((preset) => (
                   <button
                     key={preset}
                     type="button"
