@@ -9,6 +9,7 @@ import { finishSession } from "../../redux/userSlice";
 import { useLogoutMutation } from "../../api/apiAuth";
 import { useScale } from "../../context/ScaleContext";
 import { IS_SINGLE_CASHIER_MODE } from "../../config/tpvMode";
+import ourMarketLogoGold from "../../assets/our-market-logo-gold.svg";
 
 export const Menu = () => {
   const dispatch = useDispatch();
@@ -39,7 +40,7 @@ export const Menu = () => {
       <div className={styles.menu__logo_container}>
         <div className={styles.menu__logo}>
           <img
-            src="https://ik.imagekit.io/mrprwema7/OurMarket/our-market-low-resolution-logo-color-on-transparent-background_tryvGRTNa.png?updatedAt=1695680889949"
+            src={ourMarketLogoGold}
             alt="logo"
           />
         </div>

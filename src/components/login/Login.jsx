@@ -6,6 +6,14 @@ import { useDispatch } from "react-redux";
 import { setCredentials } from "../../redux/authSlice";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import {
+  MdMailOutline,
+  MdStorefront,
+  MdLockOutline,
+  MdVisibility,
+  MdVisibilityOff,
+} from "react-icons/md";
+import ourMarketLogoGold from "../../assets/our-market-logo-gold.svg";
 
 const SignupSchema = Yup.object().shape({
   email: Yup.string().email("Formato invalido").required("*Requerido"),
@@ -19,6 +27,7 @@ export const Login = () => {
   const navigate = useNavigate();
 
   const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     const storedEmail = localStorage.getItem("rememberedEmail_tpv");
@@ -58,10 +67,9 @@ export const Login = () => {
     <main className={styles.container}>
       <div className={styles.left}>
         <div className={styles.logo_container}>
-          <img
-            src="https://ik.imagekit.io/mrprwema7/OurMarket/our-market-low-resolution-logo-color-on-transparent-background_tryvGRTNa.png?updatedAt=1695680889949"
-            alt="logo"
-          />
+          <img src={ourMarketLogoGold} alt="Our Market" />
+          <div className={styles.logo_divider} />
+          <p className={styles.logo_tagline}>Terminal Punto de Venta</p>
         </div>
       </div>
       <div className={styles.right}>
@@ -86,10 +94,9 @@ export const Login = () => {
             {() => (
               <Form>
                 <div className={styles.input__container}>
-                  <img
-                    src="https://ik.imagekit.io/mrprwema7/OurMarket/user_OkKLt0tst%20(1)__K2sUFDZJ.png?updatedAt=1695681678392"
-                    alt="icono usuario"
-                  />
+                  <span className={styles.icon_badge} aria-hidden="true">
+                    <MdMailOutline size={20} />
+                  </span>
                   <Field
                     type="email"
                     name="email"
@@ -102,11 +109,11 @@ export const Login = () => {
                   component="p"
                   className="form__error"
                 />
+
                 <div className={styles.input__container}>
-                  <img
-                    src="https://ik.imagekit.io/mrprwema7/OurMarket/user_OkKLt0tst%20(1)__K2sUFDZJ.png?updatedAt=1695681678392"
-                    alt="icono usuario"
-                  />
+                  <span className={styles.icon_badge} aria-hidden="true">
+                    <MdStorefront size={20} />
+                  </span>
                   <Field
                     type="text"
                     name="clientId"
@@ -119,23 +126,38 @@ export const Login = () => {
                   component="p"
                   className="form__error"
                 />
-                <div className={styles.input__container}>
-                  <img
-                    src="https://ik.imagekit.io/mrprwema7/OurMarket/password_sMXDhy2rr%20(1)_Z8pTPQmhK.png?updatedAt=1695681678685"
-                    alt="icono password"
-                  />
 
-                  <Field
-                    type="password"
-                    name="password"
-                    placeholder="Ingresa tu contraseña"
-                  />
+                <div className={styles.input__container}>
+                  <span className={styles.icon_badge} aria-hidden="true">
+                    <MdLockOutline size={20} />
+                  </span>
+                  <div className={styles.password_wrapper}>
+                    <Field
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Ingresa tu contraseña"
+                    />
+                    <button
+                      type="button"
+                      className={styles.password_toggle}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label="Mostrar u ocultar contraseña"
+                    >
+                      {showPassword ? (
+                        <MdVisibilityOff size={18} />
+                      ) : (
+                        <MdVisibility size={18} />
+                      )}
+                    </button>
+                  </div>
                 </div>
+
                 <ErrorMessage
                   name="password"
                   component="p"
                   className="form__error"
                 />
+
                 <div className={styles.checkbox}>
                   <input
                     type="checkbox"

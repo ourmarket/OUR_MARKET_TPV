@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1f1f1f" />
+      <stop offset="100%" stop-color="#0b0b0b" />
+    </linearGradient>
+    <linearGradient id="favGold1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="55%" stop-color="#facc15" />
+      <stop offset="100%" stop-color="#eab308" />
+    </linearGradient>
+    <linearGradient id="favGold2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="favGold3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a16207" />
+      <stop offset="100%" stop-color="#5c330a" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#eab308" stroke-opacity="0.45" stroke-width="2" />
+  <rect x="13" y="14" width="10.5" height="36" rx="2.5" fill="url(#favGold1)" />
+  <rect x="26.75" y="14" width="10.5" height="36" rx="2.5" fill="url(#favGold2)" />
+  <rect x="40.5" y="14" width="10.5" height="36" rx="2.5" fill="url(#favGold3)" />
+</svg>
