@@ -66,6 +66,9 @@ export const Login = () => {
   return (
     <main className={styles.container}>
       <div className={styles.left}>
+        <div className={styles.grid_overlay} aria-hidden="true" />
+        <div className={styles.orb_primary} aria-hidden="true" />
+        <div className={styles.orb_secondary} aria-hidden="true" />
         <div className={styles.logo_container}>
           <img src={ourMarketLogoGold} alt="Our Market" />
           <div className={styles.logo_divider} />

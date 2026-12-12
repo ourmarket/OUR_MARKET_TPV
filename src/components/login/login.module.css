@@ -9,19 +9,58 @@ main {
 }
 
 .left {
+  position: relative;
   width: 62%;
   overflow: hidden;
-  background: radial-gradient(
-    circle at 50% 48%,
-    rgba(234, 179, 8, 0.08) 0%,
-    #0c0c0c 46%,
-    #080808 100%
-  );
+  background: linear-gradient(180deg, #0c0c0c 0%, #080808 100%);
   border-right: 1px solid var(--border-subtle);
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 2rem;
+}
+
+.grid_overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(234, 179, 8, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 179, 8, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 68%);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.orb_primary {
+  position: absolute;
+  top: 48%;
+  left: 52%;
+  width: 520px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(234, 179, 8, 0.13) 0%,
+    rgba(234, 179, 8, 0.03) 45%,
+    transparent 72%
+  );
+  filter: blur(36px);
+  pointer-events: none;
+  animation: orbDriftA 14s ease-in-out infinite;
+}
+
+.orb_secondary {
+  position: absolute;
+  top: 54%;
+  left: 44%;
+  width: 380px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.08) 0%, transparent 70%);
+  filter: blur(42px);
+  pointer-events: none;
+  animation: orbDriftB 18s ease-in-out infinite;
 }
 
 .right {
@@ -34,12 +73,15 @@ main {
 }
 
 .logo_container {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 600px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
+  animation: logoFadeIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .logo_container img {
@@ -54,6 +96,7 @@ main {
   margin: 1.4rem 0 1rem;
   border-radius: 2px;
   background: linear-gradient(90deg, transparent, #eab308, transparent);
+  animation: dividerBreath 5.5s ease-in-out infinite;
 }
 
 .logo_tagline {
@@ -74,6 +117,7 @@ main {
   border-top: 2px solid rgba(234, 179, 8, 0.65);
   border-radius: 1rem;
   background-color: var(--bg-surface);
+  animation: cardSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .form_container h2 {
@@ -105,6 +149,14 @@ main {
   background-color: rgba(234, 179, 8, 0.1);
   border: 1px solid rgba(234, 179, 8, 0.28);
   color: #facc15;
+  transition: all 0.22s ease;
+}
+
+.input__container:focus-within .icon_badge {
+  background-color: rgba(234, 179, 8, 0.2);
+  border-color: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+  transform: scale(1.04);
 }
 
 .password_wrapper {
@@ -203,4 +255,69 @@ footer a {
   font-size: 0.88rem;
   color: var(--text-secondary);
   cursor: pointer;
+}
+
+@keyframes orbDriftA {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(-46%, -54%) scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes orbDriftB {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1.05);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate(-55%, -45%) scale(0.94);
+    opacity: 0.65;
+  }
+}
+
+@keyframes logoFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dividerBreath {
+  0%, 100% {
+    width: 92px;
+    opacity: 0.7;
+  }
+  50% {
+    width: 148px;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb_primary,
+  .orb_secondary,
+  .logo_container,
+  .logo_divider,
+  .form_container {
+    animation: none !important;
+  }
 }
