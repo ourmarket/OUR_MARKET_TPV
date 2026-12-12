@@ -1,5 +1,47 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+const roundMoney = (val) => Math.round(Number(val || 0) * 100) / 100;
+
+const buildUpdatedOrder = (order, productUpdate, overrideOrderDiscountPct) => {
+  const visibleItems = productUpdate.filter((p) => p.visible !== false);
+  const subTotal = roundMoney(
+    productUpdate.reduce((acc, cur) => acc + Number(cur.totalPrice || 0), 0)
+  );
+  const orderDiscountPercent =
+    visibleItems.length === 0 || subTotal <= 0
+      ? 0
+      : overrideOrderDiscountPct !== undefined
+      ? roundMoney(overrideOrderDiscountPct)
+      : Number(order.orderDiscountPercent || 0);
+  const orderDiscountAmount =
+    orderDiscountPercent > 0
+      ? roundMoney((subTotal * orderDiscountPercent) / 100)
+      : 0;
+  const itemsDiscount = roundMoney(
+    productUpdate.reduce((acc, cur) => acc + Number(cur.discountAmount || 0), 0)
+  );
+  const tax = Number(order.tax || 0);
+  const total = Math.max(0, roundMoney(subTotal - orderDiscountAmount + tax));
+
+  return {
+    ...order,
+    orderItems: productUpdate,
+    subTotal,
+    orderDiscountPercent,
+    orderDiscountAmount,
+    discount: roundMoney(itemsDiscount + orderDiscountAmount),
+    total,
+    numberOfItems: visibleItems.length,
+  };
+};
+
+const syncOrdersList = (state, updatedOrder) => {
+  state.selectOrder = updatedOrder;
+  state.orders = state.orders.map((order) =>
+    order._id === updatedOrder._id ? updatedOrder : order
+  );
+};
+
 const ordersListSlice = createSlice({
   name: "ordersList",
   initialState: {
@@ -43,8 +85,15 @@ const ordersListSlice = createSlice({
     addOrder: (state, action) => {
       const newOrder = {
         ...action.payload,
+        orderDiscountPercent: Number(action.payload.orderDiscountPercent || 0),
+        orderDiscountAmount: Number(action.payload.orderDiscountAmount || 0),
         orderItems: action.payload.orderItems.map((product) => ({
           ...product,
+          originalUnitPrice: Number(
+            product.originalUnitPrice ?? product.unitPrice
+          ),
+          discountPercent: Number(product.discountPercent || 0),
+          discountAmount: Number(product.discountAmount || 0),
           originalTotalQuantity: product.totalQuantity,
           originalUnitCost: product.unitCost,
           visible: true,
@@ -56,8 +105,15 @@ const ordersListSlice = createSlice({
     addOrders: (state, action) => {
       state.orders = action.payload.map((order) => ({
         ...order,
+        orderDiscountPercent: Number(order.orderDiscountPercent || 0),
+        orderDiscountAmount: Number(order.orderDiscountAmount || 0),
         orderItems: order.orderItems.map((product) => ({
           ...product,
+          originalUnitPrice: Number(
+            product.originalUnitPrice ?? product.unitPrice
+          ),
+          discountPercent: Number(product.discountPercent || 0),
+          discountAmount: Number(product.discountAmount || 0),
           originalTotalQuantity: product.totalQuantity,
           originalUnitCost: product.unitCost,
           visible: true,
@@ -83,13 +139,20 @@ const ordersListSlice = createSlice({
       state.activeProduct = null;
     },
     updateQuantityActiveProduct: (state, action) => {
-      //actualizar la orden activa
       const productUpdate = state.selectOrder.orderItems.map((product) => {
         if (product.uniqueId === action.payload.id) {
+          const nextQty = +action.payload.value;
+          const basePrice = Number(
+            product.originalUnitPrice ?? product.unitPrice
+          );
           return {
             ...product,
-            totalPrice: +action.payload.value * product.unitPrice,
-            totalQuantity: +action.payload.value,
+            originalUnitPrice: basePrice,
+            totalPrice: roundMoney(nextQty * product.unitPrice),
+            totalQuantity: nextQty,
+            discountAmount: roundMoney(
+              Math.max(0, basePrice - product.unitPrice) * nextQty
+            ),
             visible: action.payload.visible,
           };
         } else {
@@ -97,122 +160,133 @@ const ordersListSlice = createSlice({
         }
       });
 
-      const subTotal = productUpdate.reduce((acc, cur) => {
-        return acc + cur.totalPrice;
-      }, 0);
-
-      const total =
-        productUpdate.reduce((acc, cur) => {
-          return acc + cur.totalPrice;
-        }, 0) + state.selectOrder.tax;
-
-      state.selectOrder = {
-        ...state.selectOrder,
-        orderItems: productUpdate,
-        subTotal,
-        total,
-        numberOfItems: productUpdate.filter((product) => product.visible)
-          .length,
-      };
-      //actualizar orderList
-      state.orders = state.orders.map((order) => {
-        if (order._id === state.selectOrder._id) {
-          return {
-            ...order,
-            orderItems: productUpdate,
-            subTotal,
-            total,
-            numberOfItems: productUpdate.filter((product) => product.visible)
-              .length,
-          };
-        } else {
-          return order;
-        }
-      });
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
     },
     updatePriceActiveProduct: (state, action) => {
       const productUpdate = state.selectOrder.orderItems.map((product) => {
         if (product.uniqueId === action.payload.id) {
+          const basePrice = Number(
+            product.originalUnitPrice ?? product.unitPrice
+          );
+          const nextUnitPrice = +action.payload.value;
           return {
             ...product,
-            totalPrice: +action.payload.value * product.totalQuantity,
-            unitPrice: +action.payload.value,
+            originalUnitPrice: basePrice,
+            totalPrice: roundMoney(nextUnitPrice * product.totalQuantity),
+            unitPrice: nextUnitPrice,
+            discountAmount: roundMoney(
+              Math.max(0, basePrice - nextUnitPrice) * product.totalQuantity
+            ),
+            discountPercent:
+              basePrice > 0 && nextUnitPrice < basePrice
+                ? roundMoney(((basePrice - nextUnitPrice) / basePrice) * 100)
+                : 0,
           };
         } else {
           return product;
         }
       });
 
-      const subTotal = productUpdate.reduce((acc, cur) => {
-        return acc + cur.totalPrice;
-      }, 0);
-
-      const total =
-        productUpdate.reduce((acc, cur) => {
-          return acc + cur.totalPrice;
-        }, 0) + state.selectOrder.tax;
-
-      state.selectOrder = {
-        ...state.selectOrder,
-        orderItems: productUpdate,
-        subTotal,
-        total,
-      };
-
-      //actualizar orderList
-      state.orders = state.orders.map((order) => {
-        if (order._id === state.selectOrder._id) {
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
+    },
+    applyActiveProductDiscount: (state, action) => {
+      const { id, newUnitPrice, discountPercent } = action.payload;
+      const productUpdate = state.selectOrder.orderItems.map((product) => {
+        if (product.uniqueId === id) {
+          const basePrice = Number(
+            product.originalUnitPrice ?? product.unitPrice
+          );
+          const clampedUnit = Math.max(
+            0,
+            Math.min(basePrice, roundMoney(newUnitPrice))
+          );
+          const effectivePct =
+            discountPercent !== undefined
+              ? roundMoney(discountPercent)
+              : basePrice > 0
+              ? roundMoney(((basePrice - clampedUnit) / basePrice) * 100)
+              : 0;
           return {
-            ...order,
-            orderItems: productUpdate,
-            subTotal,
-            total,
+            ...product,
+            originalUnitPrice: basePrice,
+            unitPrice: clampedUnit,
+            totalPrice: roundMoney(clampedUnit * product.totalQuantity),
+            discountPercent: effectivePct,
+            discountAmount: roundMoney(
+              Math.max(0, basePrice - clampedUnit) * product.totalQuantity
+            ),
           };
-        } else {
-          return order;
         }
+        return product;
       });
+
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
+    },
+    clearActiveProductDiscount: (state, action) => {
+      const id = action.payload;
+      const productUpdate = state.selectOrder.orderItems.map((product) => {
+        if (product.uniqueId === id) {
+          const basePrice = Number(
+            product.originalUnitPrice ?? product.unitPrice
+          );
+          return {
+            ...product,
+            originalUnitPrice: basePrice,
+            unitPrice: basePrice,
+            totalPrice: roundMoney(basePrice * product.totalQuantity),
+            discountPercent: 0,
+            discountAmount: 0,
+          };
+        }
+        return product;
+      });
+
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
+    },
+    applyActiveOrderDiscount: (state, action) => {
+      const pct = Math.max(0, Math.min(100, roundMoney(action.payload.percent)));
+      const updated = buildUpdatedOrder(
+        state.selectOrder,
+        state.selectOrder.orderItems,
+        pct
+      );
+      syncOrdersList(state, updated);
+    },
+    clearActiveOrderDiscount: (state) => {
+      const updated = buildUpdatedOrder(
+        state.selectOrder,
+        state.selectOrder.orderItems,
+        0
+      );
+      syncOrdersList(state, updated);
+    },
+    clearAllActiveDiscounts: (state) => {
+      const productUpdate = state.selectOrder.orderItems.map((product) => {
+        const basePrice = Number(
+          product.originalUnitPrice ?? product.unitPrice
+        );
+        return {
+          ...product,
+          originalUnitPrice: basePrice,
+          unitPrice: basePrice,
+          totalPrice: roundMoney(basePrice * product.totalQuantity),
+          discountPercent: 0,
+          discountAmount: 0,
+        };
+      });
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate, 0);
+      syncOrdersList(state, updated);
     },
     deleteActiveProduct: (state, action) => {
       const productUpdate = state.selectOrder.orderItems.filter(
         (product) => product.uniqueId !== action.payload
       );
-      const subTotal = productUpdate.reduce((acc, cur) => {
-        return acc + cur.totalPrice;
-      }, 0);
-
-      const total =
-        productUpdate.reduce((acc, cur) => {
-          return acc + cur.totalPrice;
-        }, 0) + state.selectOrder.tax;
-
-      state.selectOrder = {
-        ...state.selectOrder,
-        orderItems: productUpdate,
-        subTotal,
-        total,
-        numberOfItems: productUpdate.filter(
-          (product) => product.totalQuantity > 0
-        ).length,
-      };
-
-      //actualizar orderList
-      state.orders = state.orders.map((order) => {
-        if (order._id === state.selectOrder._id) {
-          return {
-            ...order,
-            orderItems: productUpdate,
-            subTotal,
-            total,
-            numberOfItems: productUpdate.filter(
-              (product) => product.totalQuantity > 0
-            ).length,
-          };
-        } else {
-          return order;
-        }
-      });
-
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
       state.activeProduct = null;
     },
     deleteOrder: (state, action) => {
@@ -224,45 +298,23 @@ const ordersListSlice = createSlice({
     },
     updateProductOrder: (state, action) => {
       const newProduct = action.payload;
-      const productUpdate = state.selectOrder.orderItems;
-      productUpdate.push({
-        ...newProduct,
+      const productUpdate = [
+        ...state.selectOrder.orderItems,
+        {
+          ...newProduct,
+          originalUnitPrice: Number(
+            newProduct.originalUnitPrice ?? newProduct.unitPrice
+          ),
+          discountPercent: Number(newProduct.discountPercent || 0),
+          discountAmount: Number(newProduct.discountAmount || 0),
+          originalTotalQuantity: newProduct.totalQuantity,
+          originalUnitCost: newProduct.unitCost,
+          visible: true,
+        },
+      ];
 
-        originalTotalQuantity: newProduct.totalQuantity,
-        originalUnitCost: newProduct.unitCost,
-        visible: true,
-      });
-
-      const subTotal = productUpdate.reduce((acc, cur) => {
-        return acc + cur.totalPrice;
-      }, 0);
-
-      const total =
-        productUpdate.reduce((acc, cur) => {
-          return acc + cur.totalPrice;
-        }, 0) + state.selectOrder.tax;
-
-      state.selectOrder = {
-        ...state.selectOrder,
-        numberOfItems: productUpdate.length,
-        orderItems: productUpdate,
-        subTotal,
-        total,
-      };
-
-      //actualizar orderList
-      state.orders = state.orders.map((order) => {
-        if (order._id === state.selectOrder._id) {
-          return {
-            ...order,
-            orderItems: productUpdate,
-            subTotal,
-            total,
-          };
-        } else {
-          return order;
-        }
-      });
+      const updated = buildUpdatedOrder(state.selectOrder, productUpdate);
+      syncOrdersList(state, updated);
     },
     clearOrdersList: (state, action) => {
       state.selectOrder = null;
@@ -283,6 +335,11 @@ export const {
   clearActiveProduct,
   updateQuantityActiveProduct,
   updatePriceActiveProduct,
+  applyActiveProductDiscount,
+  clearActiveProductDiscount,
+  applyActiveOrderDiscount,
+  clearActiveOrderDiscount,
+  clearAllActiveDiscounts,
   deleteActiveProduct,
   deleteOrder,
   updateProductOrder,

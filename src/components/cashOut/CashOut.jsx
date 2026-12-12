@@ -84,6 +84,15 @@ export const CashOut = () => {
     (item) => item.visible !== false
   );
 
+  const itemsDiscountAmount = roundMoney(
+    visibleItems.reduce((acc, item) => acc + Number(item.discountAmount || 0), 0)
+  );
+  const orderDiscountAmount = Number(selectOrder.orderDiscountAmount || 0);
+  const orderDiscountPercent = Number(selectOrder.orderDiscountPercent || 0);
+  const totalCommercialDiscount = roundMoney(
+    itemsDiscountAmount + orderDiscountAmount
+  );
+
   const clientDisplayName = `${
     selectOrder.shippingAddress?.name || "Consumidor"
   } ${selectOrder.shippingAddress?.lastName || "Final"}`.trim();
@@ -221,6 +230,11 @@ export const CashOut = () => {
         totalQuantity: product.totalQuantity,
         totalPrice: product.totalPrice,
         unitPrice: product.unitPrice,
+        originalUnitPrice: Number(
+          product.originalUnitPrice ?? product.unitPrice
+        ),
+        discountPercent: Number(product.discountPercent || 0),
+        discountAmount: Number(product.discountAmount || 0),
         unitCost: product.unitCost || 0,
         stockId: null,
         stockData: product.stockData || [],
@@ -234,6 +248,8 @@ export const CashOut = () => {
       numberOfItems: selectOrder.numberOfItems,
       tax: selectOrder.tax || 0,
       subTotal: selectOrder.subTotal,
+      orderDiscountPercent,
+      orderDiscountAmount,
       // En POST /orders/local el backend resta pointsDiscount de body.total; en PUT /orders/:id se envía finalTotal
       total: isDirectCheckout ? selectOrder.total : finalTotal,
 
@@ -249,7 +265,7 @@ export const CashOut = () => {
       },
 
       paid: isPaid,
-      discount: pointsDiscount,
+      discount: roundMoney(totalCommercialDiscount + pointsDiscount),
       pointsUsed: pointsUsed,
       pointsDiscount: pointsDiscount,
 
@@ -350,27 +366,66 @@ export const CashOut = () => {
               </div>
 
               <div className={styles.products_scroll}>
-                {visibleItems.map((product) => (
-                  <div
-                    className={styles.product_row}
-                    key={product._id || product.uniqueId}
-                  >
-                    <span className={styles.col1}>
-                      <span className={styles.qty_badge}>
-                        {product.totalQuantity}
+                {visibleItems.map((product) => {
+                  const basePrice = Number(
+                    product.originalUnitPrice ?? product.unitPrice
+                  );
+                  const hasItemDiscount =
+                    Number(product.discountAmount || 0) > 0 ||
+                    Number(product.unitPrice) < basePrice;
+
+                  return (
+                    <div
+                      className={styles.product_row}
+                      key={product._id || product.uniqueId}
+                    >
+                      <span className={styles.col1}>
+                        <span className={styles.qty_badge}>
+                          {product.totalQuantity}
+                        </span>
                       </span>
-                    </span>
-                    <span className={styles.col2}>
-                      {product.description || product.name}
-                    </span>
-                    <span className={styles.col3}>
-                      {formatPrice(product.unitPrice)}
-                    </span>
-                    <span className={styles.col4}>
-                      {formatPrice(product.totalPrice)}
-                    </span>
-                  </div>
-                ))}
+                      <span className={styles.col2}>
+                        {product.description || product.name}
+                        {hasItemDiscount && product.discountPercent > 0 && (
+                          <span
+                            style={{
+                              marginLeft: "6px",
+                              fontSize: "0.75em",
+                              color: "#4ade80",
+                              fontWeight: 700,
+                            }}
+                          >
+                            (-{product.discountPercent}%)
+                          </span>
+                        )}
+                      </span>
+                      <span className={styles.col3}>
+                        {hasItemDiscount ? (
+                          <>
+                            <span
+                              style={{
+                                textDecoration: "line-through",
+                                color: "#737373",
+                                fontSize: "0.82em",
+                                marginRight: "4px",
+                              }}
+                            >
+                              {formatPrice(basePrice)}
+                            </span>
+                            <span style={{ color: "#4ade80" }}>
+                              {formatPrice(product.unitPrice)}
+                            </span>
+                          </>
+                        ) : (
+                          formatPrice(product.unitPrice)
+                        )}
+                      </span>
+                      <span className={styles.col4}>
+                        {formatPrice(product.totalPrice)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -414,6 +469,18 @@ export const CashOut = () => {
                 <span>Subtotal</span>
                 <span>{formatPrice(selectOrder.subTotal)}</span>
               </div>
+              {itemsDiscountAmount > 0 && (
+                <div className={`${styles.summary_row} ${styles.discount_row}`}>
+                  <span>Ahorro en productos</span>
+                  <span>-{formatPrice(itemsDiscountAmount)}</span>
+                </div>
+              )}
+              {orderDiscountAmount > 0 && (
+                <div className={`${styles.summary_row} ${styles.discount_row}`}>
+                  <span>Descuento ({orderDiscountPercent}%)</span>
+                  <span>-{formatPrice(orderDiscountAmount)}</span>
+                </div>
+              )}
               <div className={styles.summary_row}>
                 <span>Envío</span>
                 <span>{formatPrice(selectOrder.tax || 0)}</span>

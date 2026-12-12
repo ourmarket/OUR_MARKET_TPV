@@ -5,7 +5,7 @@ export const clientApi = apiSlice.injectEndpoints({
   refetchOnMountOrArgChange: true, // revalida al montar el componente
   refetchOnFocus: true, // revalida al cambiar de foco
   refetchOnReconnect: true, // revalida al reconectar
-  tagTypes: ["clients"],
+  tagTypes: ["clients", "config"],
 
   endpoints: (builder) => ({
     getClients: builder.query({
@@ -26,6 +26,15 @@ export const clientApi = apiSlice.injectEndpoints({
       query: () => "/config",
       providesTags: ["config"],
     }),
+
+    updateDiscountLimit: builder.mutation({
+      query: ({ maxDiscountPercent }) => ({
+        url: "/config/discount-limit",
+        method: "put",
+        body: { maxDiscountPercent },
+      }),
+      invalidatesTags: ["config"],
+    }),
   }),
 });
 
@@ -35,4 +44,5 @@ export const {
   useGetClientQuery,
   useLazyGetClientQuery,
   useGetConfigQuery,
+  useUpdateDiscountLimitMutation,
 } = clientApi;

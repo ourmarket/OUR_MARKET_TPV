@@ -14,6 +14,7 @@ import { Selector } from "../selectClient/Selector";
 import { Pagination } from "../pagination/Pagination";
 import { LoginSessionCashier } from "../loginSessionCashier/LoginSessionCashier";
 import { ScaleModal } from "../scale/ScaleModal";
+import { DiscountModal } from "../discount/DiscountModal";
 
 export const CashierLayout = ({ children }) => {
   const {
@@ -24,6 +25,7 @@ export const CashierLayout = ({ children }) => {
     selectLocalOrder,
     selectDeliveryOrder,
     scaleModal,
+    discountModal,
   } = useSelector((store) => store.ui);
   const { sessionCashier } = useSelector((store) => store.user);
   return (
@@ -33,6 +35,7 @@ export const CashierLayout = ({ children }) => {
       {popupProducts && <PopupProducts />}
       {keypad && <Keypad />}
       {scaleModal && <ScaleModal />}
+      {discountModal && <DiscountModal />}
       {selector && <Selector />}
       {selectLocalOrder && <Local />}
       {selectDeliveryOrder && <Delivery />}

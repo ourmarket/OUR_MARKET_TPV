@@ -17,6 +17,7 @@ const uiSlice = createSlice({
     scaleModalTab: "scale", // scale | manual | config
     scaleModalMode: "edit", // add | edit | config
     pendingProduct: null, // { product, maxStock, ofertId }
+    discountModal: false,
   },
   reducers: {
     openKeypad: (state) => {
@@ -119,6 +120,12 @@ const uiSlice = createSlice({
     setScaleModalTab: (state, action) => {
       state.scaleModalTab = action.payload;
     },
+    openDiscountModal: (state) => {
+      state.discountModal = true;
+    },
+    closeDiscountModal: (state) => {
+      state.discountModal = false;
+    },
   },
 });
 
@@ -152,5 +159,7 @@ export const {
   openScaleConfig,
   closeScaleModal,
   setScaleModalTab,
+  openDiscountModal,
+  closeDiscountModal,
 } = uiSlice.actions;
 export default uiSlice.reducer;

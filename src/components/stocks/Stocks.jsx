@@ -26,6 +26,9 @@ export const Stocks = ({ ofert, stock: stockActual }) => {
       totalQuantity: 1,
       totalPrice: ofert.basePrice, //precio minorista, el mas caro
       unitPrice: ofert.basePrice, //precio minorista, el mas caro
+      originalUnitPrice: ofert.basePrice,
+      discountPercent: 0,
+      discountAmount: 0,
 
       unitCost: stock.unityCost,
       stockId: stock._id,

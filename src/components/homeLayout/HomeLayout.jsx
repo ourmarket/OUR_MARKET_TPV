@@ -10,6 +10,7 @@ import { Local } from "../selectClient/Local";
 import { Delivery } from "../selectClient/Delivery";
 import { Selector } from "../selectClient/Selector";
 import { ScaleModal } from "../scale/ScaleModal";
+import { DiscountModal } from "../discount/DiscountModal";
 import { CashOut } from "../cashOut/CashOut";
 import { LoginSessionCashier } from "../loginSessionCashier/LoginSessionCashier";
 import { IS_SINGLE_CASHIER_MODE } from "../../config/tpvMode";
@@ -22,6 +23,7 @@ export const HomeLayout = ({ children }) => {
     selectLocalOrder,
     selectDeliveryOrder,
     scaleModal,
+    discountModal,
   } = useSelector((store) => store.ui);
   const { sessionCashier } = useSelector((store) => store.user);
 
@@ -33,6 +35,7 @@ export const HomeLayout = ({ children }) => {
       {cashOut && <CashOut />}
       {keypad && <Keypad />}
       {scaleModal && <ScaleModal />}
+      {discountModal && <DiscountModal />}
       {selector && <Selector />}
       {selectLocalOrder && <Local />}
       {selectDeliveryOrder && <Delivery />}

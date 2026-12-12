@@ -39,6 +39,17 @@ export const Receipt = () => {
 
 class Ticket extends React.Component {
   render() {
+    const orderDiscountAmount = Number(
+      this.props.selectOrder?.orderDiscountAmount || 0
+    );
+    const orderDiscountPercent = Number(
+      this.props.selectOrder?.orderDiscountPercent || 0
+    );
+    const receiptTotal =
+      this.props.selectOrder?.total !== undefined
+        ? this.props.selectOrder.total
+        : this.props.selectOrder?.subTotal;
+
     return (
       <div className="container-ticket">
         <div className="ticket">
@@ -93,11 +104,21 @@ class Ticket extends React.Component {
                 ))}
             </div>
             <div className="hr-lg" />
+            {orderDiscountAmount > 0 && (
+              <>
+                <div className="products__item">
+                  <p>Subtotal</p>
+                  <p>{formatPrice(this.props.selectOrder.subTotal)}</p>
+                </div>
+                <div className="products__item">
+                  <p>Descuento ({orderDiscountPercent}%)</p>
+                  <p>-{formatPrice(orderDiscountAmount)}</p>
+                </div>
+              </>
+            )}
             <div className="products__item">
               <p className="ticket__total">Total</p>
-              <p className="ticket__total">
-                {formatPrice(this.props.selectOrder.subTotal)}
-              </p>
+              <p className="ticket__total">{formatPrice(receiptTotal)}</p>
             </div>
             <div className="hr-lg" />
           </div>

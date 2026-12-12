@@ -4,6 +4,7 @@ import styles from "./ticket.module.css";
 import {
   keypadModePrice,
   openCashOut,
+  openDiscountModal,
   openKeypad,
   openLocalOrder,
   openScaleModalForEdit,
@@ -18,8 +19,14 @@ import {
 import Swal from "sweetalert2";
 import { useDeleteOrderMutation } from "../../api/apiOrder";
 import { useEffect } from "react";
-import { FaEdit } from "react-icons/fa";
+import { FaEdit, FaTag } from "react-icons/fa";
 import { useScale } from "../../context/ScaleContext";
+
+const roundMoney = (val) => Math.round(Number(val || 0) * 100) / 100;
+const formatPct = (val) => {
+  const num = roundMoney(val);
+  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
+};
 
 const Product = ({ product }) => {
   const { activeProduct } = useSelector((store) => store.ordersList);
@@ -32,6 +39,11 @@ const Product = ({ product }) => {
       dispatch(setActiveProduct(product.uniqueId));
     }
   };
+
+  const basePrice = Number(product.originalUnitPrice ?? product.unitPrice);
+  const hasDiscount =
+    Number(product.discountAmount || 0) > 0 ||
+    Number(product.unitPrice) < basePrice;
 
   return (
     <div
@@ -47,7 +59,25 @@ const Product = ({ product }) => {
           <h4 style={{ display: "flex", gap: "5px", alignItems: "center" }}>
             <span className={styles.quantity}>{product.totalQuantity}</span>
             <span>
-              {product.description} / Unid.({formatPrice(product.unitPrice)})
+              {product.description} / Unid.(
+              {hasDiscount ? (
+                <>
+                  <span className={styles.original_price}>
+                    {formatPrice(basePrice)}
+                  </span>{" "}
+                  <span className={styles.discounted_price}>
+                    {formatPrice(product.unitPrice)}
+                  </span>
+                </>
+              ) : (
+                formatPrice(product.unitPrice)
+              )}
+              )
+              {hasDiscount && product.discountPercent > 0 && (
+                <span className={styles.discount_pill}>
+                  -{formatPct(product.discountPercent)}%
+                </span>
+              )}
             </span>
           </h4>
         </div>
@@ -66,6 +96,15 @@ export const OrderDetail = () => {
 
   const [deleteOrderApi, { isLoading: l1, isError: e1 }] =
     useDeleteOrderMutation();
+
+  const visibleItems = (selectOrder?.orderItems || []).filter(
+    (product) => product.visible !== false
+  );
+  const itemsDiscountAmount = roundMoney(
+    visibleItems.reduce((acc, item) => acc + Number(item.discountAmount || 0), 0)
+  );
+  const orderDiscountAmount = Number(selectOrder?.orderDiscountAmount || 0);
+  const orderDiscountPercent = Number(selectOrder?.orderDiscountPercent || 0);
 
   const handleDeleteProduct = () => {
     Swal.fire({
@@ -145,6 +184,14 @@ export const OrderDetail = () => {
           <FaEdit /> Editar
         </button>
         <button
+          className={styles.ticket_btn_discount}
+          onClick={() => dispatch(openDiscountModal())}
+          disabled={!selectOrder || visibleItems.length === 0}
+          title="Aplicar descuento por precio unitario, % producto o % del total"
+        >
+          <FaTag /> Desc.
+        </button>
+        <button
           className={styles.ticket_code}
           onClick={() => {
             dispatch(openKeypad());
@@ -171,11 +218,9 @@ export const OrderDetail = () => {
       </div>
       {selectOrder && (
         <div className={styles.products}>
-          {selectOrder.orderItems
-            .filter((product) => product.visible)
-            .map((product) => (
-              <Product product={product} key={product.uniqueId} />
-            ))}
+          {visibleItems.map((product) => (
+            <Product product={product} key={product.uniqueId} />
+          ))}
         </div>
       )}
       <div className={styles.bottom}>
@@ -195,9 +240,21 @@ export const OrderDetail = () => {
             <h4>Subtotal</h4>
             <h4>{formatPrice(selectOrder?.subTotal || 0)}</h4>
           </div>
+          {itemsDiscountAmount > 0 && (
+            <div className={`${styles.flex} ${styles.discount_line}`}>
+              <h4>Ahorro en productos</h4>
+              <h4>-{formatPrice(itemsDiscountAmount)}</h4>
+            </div>
+          )}
+          {orderDiscountAmount > 0 && (
+            <div className={`${styles.flex} ${styles.discount_line}`}>
+              <h4>Descuento ({formatPct(orderDiscountPercent)}%)</h4>
+              <h4>-{formatPrice(orderDiscountAmount)}</h4>
+            </div>
+          )}
           <div className={styles.flex}>
             <h4>Envío</h4>
-            <h4>$0</h4>
+            <h4>{formatPrice(selectOrder?.tax || 0)}</h4>
           </div>
           <div className={styles.divider}></div>
           <div

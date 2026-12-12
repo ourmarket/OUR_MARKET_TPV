@@ -4,6 +4,7 @@ import styles from "./ticket.module.css";
 import {
   openCashOut,
   openDeliveryOrder,
+  openDiscountModal,
   openLocalOrder,
   openScaleModalForEdit,
   openSelector,
@@ -27,8 +28,14 @@ import { SocketContext } from "../../context/SocketContext";
 import { AiOutlineDelete } from "react-icons/ai";
 import { useNavigate } from "react-router-dom";
 import { BsTruck } from "react-icons/bs";
-import { FaEdit } from "react-icons/fa";
+import { FaEdit, FaTag } from "react-icons/fa";
 import { useScale } from "../../context/ScaleContext";
+
+const roundMoney = (val) => Math.round(Number(val || 0) * 100) / 100;
+const formatPct = (val) => {
+  const num = roundMoney(val);
+  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, "");
+};
 
 const Product = ({ product }) => {
   const { active } = useSelector((store) => store.order);
@@ -48,6 +55,11 @@ const Product = ({ product }) => {
     }
   };
 
+  const basePrice = Number(product.originalUnitPrice ?? product.unitPrice);
+  const hasDiscount =
+    Number(product.discountAmount || 0) > 0 ||
+    Number(product.unitPrice) < basePrice;
+
   return (
     <div
       className={
@@ -57,9 +69,29 @@ const Product = ({ product }) => {
     >
       <div className={styles.flex}>
         <div>
-          <h4 style={{ display: "flex", gap: "5px" }}>
+          <h4 className={styles.product_title}>
             <span className={styles.quantity}>{product.totalQuantity}</span>
-            {product.description} / Unid.({formatPrice(product.unitPrice)})
+            <span>
+              {product.description} / Unid.(
+              {hasDiscount ? (
+                <>
+                  <span className={styles.original_price}>
+                    {formatPrice(basePrice)}
+                  </span>{" "}
+                  <span className={styles.discounted_price}>
+                    {formatPrice(product.unitPrice)}
+                  </span>
+                </>
+              ) : (
+                formatPrice(product.unitPrice)
+              )}
+              )
+              {hasDiscount && product.discountPercent > 0 && (
+                <span className={styles.discount_pill}>
+                  -{formatPct(product.discountPercent)}%
+                </span>
+              )}
+            </span>
           </h4>
         </div>
         <h4>{formatPrice(product.totalPrice)}</h4>
@@ -79,6 +111,8 @@ export const Ticket = () => {
     client,
     active,
     subTotal,
+    orderDiscountPercent,
+    orderDiscountAmount,
     deliveryTruck,
     shippingAddress,
     shippingCost,
@@ -91,6 +125,22 @@ export const Ticket = () => {
   const [sendOrder, { isLoading: l1, isError: e1 }] = usePostOrderMutation();
 
   const isDirectCashierCheckout = IS_SINGLE_CASHIER_MODE && !deliveryTruck;
+
+  const itemsDiscountAmount = roundMoney(
+    products.reduce((acc, item) => acc + Number(item.discountAmount || 0), 0)
+  );
+  const totalCommercialDiscount = roundMoney(
+    itemsDiscountAmount + Number(orderDiscountAmount || 0)
+  );
+  const hasAnyDiscount = totalCommercialDiscount > 0;
+  const finalTicketTotal = Math.max(
+    0,
+    roundMoney(
+      Number(subTotal || 0) -
+        Number(orderDiscountAmount || 0) +
+        Number(shippingCost || 0)
+    )
+  );
 
   const handleDelete = () => {
     dispatch(deleteProduct(active));
@@ -121,6 +171,9 @@ export const Ticket = () => {
         totalQuantity: item.totalQuantity,
         totalPrice: item.totalPrice,
         unitPrice: item.unitPrice,
+        originalUnitPrice: Number(item.originalUnitPrice ?? item.unitPrice),
+        discountPercent: Number(item.discountPercent || 0),
+        discountAmount: Number(item.discountAmount || 0),
         unitCost: 0,
         stockId: null,
         stockData: [],
@@ -149,7 +202,9 @@ export const Ticket = () => {
       numberOfItems: products.length,
       tax: shippingCost,
       subTotal: subTotal,
-      total: subTotal + shippingCost,
+      orderDiscountPercent: Number(orderDiscountPercent || 0),
+      orderDiscountAmount: Number(orderDiscountAmount || 0),
+      total: finalTicketTotal,
 
       status: "Pendiente", // Entregado
       active: sentToDeliveryTruck ? sentToDeliveryTruck : false, //solo si es de reparto
@@ -163,7 +218,7 @@ export const Ticket = () => {
       },
 
       paid: false,
-      discount: 0,
+      discount: totalCommercialDiscount,
 
       deliveryDate: null,
 
@@ -270,6 +325,16 @@ export const Ticket = () => {
           />
           <FaEdit /> Editar
         </button>
+        <button
+          className={`${styles.ticket_btn_discount} ${
+            hasAnyDiscount ? styles.ticket_btn_discount_active : ""
+          }`}
+          onClick={() => dispatch(openDiscountModal())}
+          disabled={!products || products.length === 0}
+          title="Aplicar descuento por precio unitario, % producto o % del total"
+        >
+          <FaTag /> Descuento
+        </button>
       </div>
       <div className={styles.products}>
         {products.map((product) => (
@@ -355,6 +420,18 @@ export const Ticket = () => {
             <h4>Subtotal</h4>
             <h4>{formatPrice(subTotal || 0)}</h4>
           </div>
+          {itemsDiscountAmount > 0 && (
+            <div className={`${styles.flex} ${styles.discount_line}`}>
+              <h4>Ahorro en productos</h4>
+              <h4>-{formatPrice(itemsDiscountAmount)}</h4>
+            </div>
+          )}
+          {orderDiscountAmount > 0 && (
+            <div className={`${styles.flex} ${styles.discount_line}`}>
+              <h4>Descuento ({formatPct(orderDiscountPercent)}%)</h4>
+              <h4>-{formatPrice(orderDiscountAmount)}</h4>
+            </div>
+          )}
           <div className={styles.flex}>
             <h4>Envío</h4>
             <h4>{formatPrice(shippingCost || 0)}</h4>
@@ -365,7 +442,7 @@ export const Ticket = () => {
             style={{ fontSize: "30px", fontWeight: 800, letterSpacing: "2px" }}
           >
             <h4>Total</h4>
-            <h4>{formatPrice(subTotal ? subTotal + shippingCost : 0)}</h4>
+            <h4>{formatPrice(products.length > 0 ? finalTicketTotal : 0)}</h4>
           </div>
         </div>
         <div className={styles.footer}>
