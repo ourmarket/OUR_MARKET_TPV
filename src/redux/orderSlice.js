@@ -55,6 +55,10 @@ const orderSlice = createSlice({
         discountAmount: roundMoney(
           Math.max(0, originalUnitPrice - unitPrice) * totalQuantity
         ),
+        maxDiscount:
+          incoming.maxDiscount !== undefined && incoming.maxDiscount !== null
+            ? Number(incoming.maxDiscount)
+            : null,
       };
 
       state.products = [...state.products, productWithBase];

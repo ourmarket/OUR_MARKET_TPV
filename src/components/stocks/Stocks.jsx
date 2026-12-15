@@ -29,6 +29,10 @@ export const Stocks = ({ ofert, stock: stockActual }) => {
       originalUnitPrice: ofert.basePrice,
       discountPercent: 0,
       discountAmount: 0,
+      maxDiscount:
+        ofert.maxDiscount !== undefined && ofert.maxDiscount !== null
+          ? Number(ofert.maxDiscount)
+          : null,
 
       unitCost: stock.unityCost,
       stockId: stock._id,

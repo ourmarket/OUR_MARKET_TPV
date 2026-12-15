@@ -94,6 +94,10 @@ const ordersListSlice = createSlice({
           ),
           discountPercent: Number(product.discountPercent || 0),
           discountAmount: Number(product.discountAmount || 0),
+          maxDiscount:
+            product.maxDiscount !== undefined && product.maxDiscount !== null
+              ? Number(product.maxDiscount)
+              : null,
           originalTotalQuantity: product.totalQuantity,
           originalUnitCost: product.unitCost,
           visible: true,
@@ -114,6 +118,10 @@ const ordersListSlice = createSlice({
           ),
           discountPercent: Number(product.discountPercent || 0),
           discountAmount: Number(product.discountAmount || 0),
+          maxDiscount:
+            product.maxDiscount !== undefined && product.maxDiscount !== null
+              ? Number(product.maxDiscount)
+              : null,
           originalTotalQuantity: product.totalQuantity,
           originalUnitCost: product.unitCost,
           visible: true,
@@ -307,6 +315,11 @@ const ordersListSlice = createSlice({
           ),
           discountPercent: Number(newProduct.discountPercent || 0),
           discountAmount: Number(newProduct.discountAmount || 0),
+          maxDiscount:
+            newProduct.maxDiscount !== undefined &&
+            newProduct.maxDiscount !== null
+              ? Number(newProduct.maxDiscount)
+              : null,
           originalTotalQuantity: newProduct.totalQuantity,
           originalUnitCost: newProduct.unitCost,
           visible: true,

@@ -38,6 +38,13 @@ export const ProductsList = ({ ofertStock }) => {
       totalQuantity: 1,
       totalPrice: ofert.basePrice,
       unitPrice: ofert.basePrice,
+      originalUnitPrice: ofert.basePrice,
+      discountPercent: 0,
+      discountAmount: 0,
+      maxDiscount:
+        ofert.maxDiscount !== undefined && ofert.maxDiscount !== null
+          ? Number(ofert.maxDiscount)
+          : null,
 
       unitCost: null,
       stockId: null,
@@ -47,8 +54,6 @@ export const ProductsList = ({ ofertStock }) => {
       stock: ofert.stock,
       ofertId: ofert._id,
     };
-    console.log(newProduct);
-    console.log(ofert);
     dispatch(updateProductOrder(newProduct));
     Swal.fire({
       position: "center",

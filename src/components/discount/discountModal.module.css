@@ -222,6 +222,24 @@
   font-weight: 700;
 }
 
+.min_price_chip_custom {
+  background-color: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+
+.min_price_chip_blocked {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+}
+
+.ticket_banner_note {
+  font-size: 0.76rem;
+  color: #38bdf8;
+  margin-top: 0.15rem;
+}
+
 /* Ticket summary banner for total % */
 .ticket_banner {
   background-color: var(--bg-card);

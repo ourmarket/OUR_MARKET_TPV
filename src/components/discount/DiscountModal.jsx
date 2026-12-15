@@ -31,6 +31,7 @@ import {
   useGetConfigQuery,
   useUpdateDiscountLimitMutation,
 } from "../../api/apiClient";
+import { useGetOfertsQuery } from "../../api/apiOfert";
 import { formatPrice } from "../../utils/formatPrice";
 import styles from "./discountModal.module.css";
 
@@ -67,8 +68,10 @@ export const DiscountModal = () => {
   const { selectOrder, activeProduct } = useSelector(
     (store) => store.ordersList
   );
+  const reduxOferts = useSelector((store) => store.oferts?.allOferts || []);
 
   const { data: configResponse } = useGetConfigQuery();
+  const { data: ofertsResponse } = useGetOfertsQuery(1);
   const [saveDiscountLimitApi, { isLoading: savingConfig }] =
     useUpdateDiscountLimitMutation();
 
@@ -178,6 +181,78 @@ export const DiscountModal = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, selectedItem?.uniqueId]);
 
+  // Mapas de descuento máximo propio por oferta (catálogo actualizado + fallback al ítem)
+  const catalogOferts = useMemo(() => {
+    const apiList = ofertsResponse?.data?.oferts;
+    if (Array.isArray(apiList) && apiList.length > 0) return apiList;
+    return Array.isArray(reduxOferts) ? reduxOferts : [];
+  }, [ofertsResponse?.data?.oferts, reduxOferts]);
+
+  const { ofertCapById, ofertCapByProductId } = useMemo(() => {
+    const byId = new Map();
+    const byProductId = new Map();
+
+    catalogOferts.forEach((ofert) => {
+      const md = ofert?.maxDiscount;
+      if (md === null || md === undefined) return;
+      const num = Number(md);
+      if (!Number.isFinite(num) || num < 0 || num > 100) return;
+
+      const clean = roundMoney(num);
+      if (ofert._id) {
+        byId.set(String(ofert._id), clean);
+      }
+      const prodId = ofert?.product?._id || ofert?.product;
+      if (prodId) {
+        const key = String(prodId);
+        // Si varias ofertas comparten producto y la orden histórica no trae ofertId,
+        // conservamos el tope más restrictivo para evitar superar el límite.
+        if (!byProductId.has(key) || clean < byProductId.get(key)) {
+          byProductId.set(key, clean);
+        }
+      }
+    });
+
+    return { ofertCapById: byId, ofertCapByProductId: byProductId };
+  }, [catalogOferts]);
+
+  const resolveItemDiscountCap = useMemo(() => {
+    return (item) => {
+      if (!item) {
+        return { cap: maxDiscountPercent, isCustom: false };
+      }
+
+      if (item.ofertId && ofertCapById.has(String(item.ofertId))) {
+        return { cap: ofertCapById.get(String(item.ofertId)), isCustom: true };
+      }
+
+      if (
+        item.maxDiscount !== null &&
+        item.maxDiscount !== undefined &&
+        Number.isFinite(Number(item.maxDiscount))
+      ) {
+        const clamped = Math.max(
+          0,
+          Math.min(100, roundMoney(Number(item.maxDiscount)))
+        );
+        return { cap: clamped, isCustom: true };
+      }
+
+      const prodId =
+        typeof item.productId === "object"
+          ? item.productId?._id
+          : item.productId;
+      if (prodId && ofertCapByProductId.has(String(prodId))) {
+        return {
+          cap: ofertCapByProductId.get(String(prodId)),
+          isCustom: true,
+        };
+      }
+
+      return { cap: maxDiscountPercent, isCustom: false };
+    };
+  }, [ofertCapById, ofertCapByProductId, maxDiscountPercent]);
+
   // Totales originales de la orden (antes de descuentos)
   const originalSubTotal = useMemo(
     () =>
@@ -190,6 +265,30 @@ export const DiscountModal = () => {
     [items]
   );
 
+  // Presupuesto total de descuento ponderado según el tope propio de cada oferta (o el global)
+  const { maxTicketDiscountBudget, customCapItemsCount, effectiveTicketCapPct } =
+    useMemo(() => {
+      let budget = 0;
+      let customCount = 0;
+      items.forEach((item) => {
+        const base = Number(item.originalUnitPrice ?? item.unitPrice);
+        const lineOriginal = base * Number(item.totalQuantity || 0);
+        const { cap, isCustom } = resolveItemDiscountCap(item);
+        if (isCustom) customCount += 1;
+        budget += (lineOriginal * cap) / 100;
+      });
+      const roundedBudget = roundMoney(budget);
+      const weightedPct =
+        originalSubTotal > 0
+          ? roundMoney((roundedBudget / originalSubTotal) * 100)
+          : maxDiscountPercent;
+      return {
+        maxTicketDiscountBudget: roundedBudget,
+        customCapItemsCount: customCount,
+        effectiveTicketCapPct: weightedPct,
+      };
+    }, [items, resolveItemDiscountCap, originalSubTotal, maxDiscountPercent]);
+
   const itemsDiscountAmount = useMemo(
     () => roundMoney(Math.max(0, originalSubTotal - currentSubTotal)),
     [originalSubTotal, currentSubTotal]
@@ -200,14 +299,18 @@ export const DiscountModal = () => {
     [items]
   );
 
-  // Datos base del producto seleccionado
+  // Datos base del producto seleccionado y su tope efectivo
+  const { cap: effectiveItemMaxDiscount, isCustom: itemHasCustomCap } = useMemo(
+    () => resolveItemDiscountCap(selectedItem),
+    [resolveItemDiscountCap, selectedItem]
+  );
   const itemBasePrice = selectedItem
     ? Number(selectedItem.originalUnitPrice ?? selectedItem.unitPrice)
     : 0;
   const itemQty = selectedItem ? Number(selectedItem.totalQuantity || 0) : 0;
   const itemOriginalTotal = roundMoney(itemBasePrice * itemQty);
   const itemMinUnitPrice = roundMoney(
-    itemBasePrice * (1 - maxDiscountPercent / 100)
+    itemBasePrice * (1 - effectiveItemMaxDiscount / 100)
   );
   const itemHasDiscount =
     selectedItem &&
@@ -221,28 +324,42 @@ export const DiscountModal = () => {
     return Number.isFinite(num) ? num : null;
   }, [inputText]);
 
-  // Máximo % adicional permitido sobre el total sin superar el tope global combinado
+  // Máximo % adicional permitido sobre el total respetando los topes propios de cada oferta y descuentos ya aplicados
   const maxRemainingTotalPct = useMemo(() => {
-    if (originalSubTotal <= 0 || currentSubTotal <= 0) return maxDiscountPercent;
-    const maxTotalAllowedAmount = (originalSubTotal * maxDiscountPercent) / 100;
+    if (originalSubTotal <= 0 || currentSubTotal <= 0) {
+      return effectiveTicketCapPct;
+    }
     const remainingBudget = Math.max(
       0,
-      maxTotalAllowedAmount - itemsDiscountAmount
+      maxTicketDiscountBudget - itemsDiscountAmount
     );
     const pct = (remainingBudget / currentSubTotal) * 100;
-    return Math.min(maxDiscountPercent, roundMoney(pct));
+    return Math.min(100, roundMoney(pct));
   }, [
     originalSubTotal,
     currentSubTotal,
-    maxDiscountPercent,
+    effectiveTicketCapPct,
+    maxTicketDiscountBudget,
     itemsDiscountAmount,
   ]);
 
   // Evaluación y validación en vivo según la pestaña activa
   const calculation = useMemo(() => {
+    const capLabel = itemHasCustomCap
+      ? "el descuento máximo de esta oferta"
+      : "el tope máximo global";
+
     if (tab === "unit_price") {
       if (!selectedItem) {
         return { valid: false, error: "No hay productos en el ticket." };
+      }
+      if (effectiveItemMaxDiscount <= 0) {
+        return {
+          valid: false,
+          error: itemHasCustomCap
+            ? "Esta oferta tiene bloqueados los descuentos en TPV (tope propio: 0%)."
+            : "El tope máximo de descuento global está configurado en 0%.",
+        };
       }
       if (parsedInput === null) {
         return { valid: false, error: null };
@@ -264,11 +381,11 @@ export const DiscountModal = () => {
       const newLineTotal = roundMoney(parsedInput * itemQty);
       const savings = roundMoney(itemOriginalTotal - newLineTotal);
 
-      if (pct > maxDiscountPercent + 0.01) {
+      if (pct > effectiveItemMaxDiscount + 0.01) {
         return {
           valid: false,
-          error: `Supera el tope máximo permitido del ${formatPct(
-            maxDiscountPercent
+          error: `Supera ${capLabel} del ${formatPct(
+            effectiveItemMaxDiscount
           )}%. Precio unitario mínimo: ${formatPrice(itemMinUnitPrice)}.`,
           newUnitPrice: parsedInput,
           pct,
@@ -289,15 +406,17 @@ export const DiscountModal = () => {
         const combinedDiscount = roundMoney(
           originalSubTotal - nextSubTotal + nextOrderDiscount
         );
-        const combinedPct = (combinedDiscount / originalSubTotal) * 100;
-        if (combinedPct > maxDiscountPercent + 0.01) {
+        if (combinedDiscount > maxTicketDiscountBudget + 0.05) {
+          const combinedPct = (combinedDiscount / originalSubTotal) * 100;
           return {
             valid: false,
             error: `Combinado con el descuento del total (${formatPct(
               currentOrderDiscountPercent
             )}%), el descuento total sería ${formatPct(
               combinedPct
-            )}% y supera el tope del ${formatPct(maxDiscountPercent)}%.`,
+            )}% y supera el límite permitido del ticket (${formatPct(
+              effectiveTicketCapPct
+            )}%).`,
             newUnitPrice: parsedInput,
             pct,
             savings,
@@ -320,6 +439,14 @@ export const DiscountModal = () => {
       if (!selectedItem) {
         return { valid: false, error: "No hay productos en el ticket." };
       }
+      if (effectiveItemMaxDiscount <= 0) {
+        return {
+          valid: false,
+          error: itemHasCustomCap
+            ? "Esta oferta tiene bloqueados los descuentos en TPV (tope propio: 0%)."
+            : "El tope máximo de descuento global está configurado en 0%.",
+        };
+      }
       if (parsedInput === null) {
         return { valid: false, error: null };
       }
@@ -331,11 +458,11 @@ export const DiscountModal = () => {
       const newLineTotal = roundMoney(newUnitPrice * itemQty);
       const savings = roundMoney(itemOriginalTotal - newLineTotal);
 
-      if (parsedInput > maxDiscountPercent + 0.001) {
+      if (parsedInput > effectiveItemMaxDiscount + 0.001) {
         return {
           valid: false,
-          error: `Supera el tope máximo permitido del ${formatPct(
-            maxDiscountPercent
+          error: `Supera ${capLabel} del ${formatPct(
+            effectiveItemMaxDiscount
           )}%.`,
           newUnitPrice,
           pct: parsedInput,
@@ -355,15 +482,17 @@ export const DiscountModal = () => {
         const combinedDiscount = roundMoney(
           originalSubTotal - nextSubTotal + nextOrderDiscount
         );
-        const combinedPct = (combinedDiscount / originalSubTotal) * 100;
-        if (combinedPct > maxDiscountPercent + 0.01) {
+        if (combinedDiscount > maxTicketDiscountBudget + 0.05) {
+          const combinedPct = (combinedDiscount / originalSubTotal) * 100;
           return {
             valid: false,
             error: `Combinado con el descuento del total (${formatPct(
               currentOrderDiscountPercent
             )}%), el descuento total sería ${formatPct(
               combinedPct
-            )}% y supera el tope del ${formatPct(maxDiscountPercent)}%.`,
+            )}% y supera el límite permitido del ticket (${formatPct(
+              effectiveTicketCapPct
+            )}%).`,
             newUnitPrice,
             pct: parsedInput,
             savings,
@@ -386,6 +515,15 @@ export const DiscountModal = () => {
       if (items.length === 0 || currentSubTotal <= 0) {
         return { valid: false, error: "No hay productos en el ticket." };
       }
+      if (maxRemainingTotalPct <= 0) {
+        return {
+          valid: false,
+          error:
+            customCapItemsCount > 0
+              ? "No hay margen de descuento disponible según los topes configurados en las ofertas del ticket."
+              : "No hay margen de descuento disponible según el tope configurado.",
+        };
+      }
       if (parsedInput === null) {
         return { valid: false, error: null };
       }
@@ -401,34 +539,41 @@ export const DiscountModal = () => {
         roundMoney(currentSubTotal - orderDiscountAmount + shippingCost)
       );
 
-      if (parsedInput > maxDiscountPercent + 0.001) {
-        return {
-          valid: false,
-          error: `Supera el tope máximo permitido del ${formatPct(
-            maxDiscountPercent
-          )}%.`,
-          pct: parsedInput,
-          savings: orderDiscountAmount,
-          newTicketTotal,
-        };
-      }
-
-      if (originalSubTotal > 0) {
+      if (parsedInput > maxRemainingTotalPct + 0.01) {
         const combinedDiscount = roundMoney(
           itemsDiscountAmount + orderDiscountAmount
         );
-        const combinedPct = (combinedDiscount / originalSubTotal) * 100;
-        if (combinedPct > maxDiscountPercent + 0.01) {
+        if (
+          itemsDiscountAmount > 0 &&
+          combinedDiscount > maxTicketDiscountBudget + 0.05
+        ) {
           return {
             valid: false,
             error: `Con los descuentos ya aplicados en productos, el máximo adicional sobre el total es ${formatPct(
               maxRemainingTotalPct
-            )}% para respetar el tope del ${formatPct(maxDiscountPercent)}%.`,
+            )}% para respetar el límite del ticket (${formatPct(
+              effectiveTicketCapPct
+            )}%).`,
             pct: parsedInput,
             savings: orderDiscountAmount,
             newTicketTotal,
           };
         }
+
+        return {
+          valid: false,
+          error:
+            customCapItemsCount > 0
+              ? `Supera el máximo permitido para este ticket (${formatPct(
+                  maxRemainingTotalPct
+                )}%) según los topes de las ofertas cargadas.`
+              : `Supera el tope máximo permitido del ${formatPct(
+                  maxRemainingTotalPct
+                )}%.`,
+          pct: parsedInput,
+          savings: orderDiscountAmount,
+          newTicketTotal,
+        };
       }
 
       return {
@@ -449,7 +594,8 @@ export const DiscountModal = () => {
     itemQty,
     itemOriginalTotal,
     itemMinUnitPrice,
-    maxDiscountPercent,
+    effectiveItemMaxDiscount,
+    itemHasCustomCap,
     currentOrderDiscountPercent,
     originalSubTotal,
     currentSubTotal,
@@ -457,23 +603,25 @@ export const DiscountModal = () => {
     shippingCost,
     itemsDiscountAmount,
     maxRemainingTotalPct,
+    maxTicketDiscountBudget,
+    effectiveTicketCapPct,
+    customCapItemsCount,
   ]);
 
-  // Botones rápidos de porcentaje respetando el tope configurado
+  // Botones rápidos de porcentaje respetando el tope efectivo de la pestaña activa
+  const activeTabCap =
+    tab === "item_percent" ? effectiveItemMaxDiscount : maxRemainingTotalPct;
+
   const quickPercentages = useMemo(() => {
     const base = [2, 5, 8, 10];
-    if (maxDiscountPercent >= 25) {
+    if (activeTabCap >= 25) {
       base.push(25);
     }
-    if (
-      maxDiscountPercent > 0 &&
-      !base.includes(maxDiscountPercent) &&
-      maxDiscountPercent <= 50
-    ) {
-      base.push(maxDiscountPercent);
+    if (activeTabCap > 0 && !base.includes(activeTabCap) && activeTabCap <= 50) {
+      base.push(activeTabCap);
     }
     return [...new Set(base)].sort((a, b) => a - b);
-  }, [maxDiscountPercent]);
+  }, [activeTabCap]);
 
   const handleApply = () => {
     if (!calculation.valid) return;
@@ -582,6 +730,13 @@ export const DiscountModal = () => {
   };
 
   const handleKeypadClick = (token) => {
+    if (
+      ((tab === "unit_price" || tab === "item_percent") &&
+        effectiveItemMaxDiscount <= 0) ||
+      (tab === "total_percent" && maxRemainingTotalPct <= 0)
+    ) {
+      return;
+    }
     if (token === ".") {
       setInputText((prev) => {
         if (prev.includes(".")) return prev;
@@ -721,10 +876,17 @@ export const DiscountModal = () => {
                         const base = Number(
                           item.originalUnitPrice ?? item.unitPrice
                         );
+                        const { cap, isCustom } = resolveItemDiscountCap(item);
+                        const capTag = isCustom
+                          ? cap === 0
+                            ? " · Sin desc."
+                            : ` · Máx ${formatPct(cap)}%`
+                          : "";
                         return (
                           <option key={item.uniqueId} value={item.uniqueId}>
                             {item.totalQuantity} x {item.description} (Base:{" "}
-                            {formatPrice(base)})
+                            {formatPrice(base)}
+                            {capTag})
                           </option>
                         );
                       })}
@@ -735,9 +897,26 @@ export const DiscountModal = () => {
                       Base unit.: <strong>{formatPrice(itemBasePrice)}</strong>{" "}
                       &nbsp;|&nbsp; Cant.: <strong>{itemQty}</strong>
                     </span>
-                    <span className={styles.min_price_chip}>
-                      Mín. permitido: {formatPrice(itemMinUnitPrice)} (
-                      {formatPct(maxDiscountPercent)}%)
+                    <span
+                      className={`${styles.min_price_chip} ${
+                        effectiveItemMaxDiscount <= 0
+                          ? styles.min_price_chip_blocked
+                          : itemHasCustomCap
+                          ? styles.min_price_chip_custom
+                          : ""
+                      }`}
+                    >
+                      {effectiveItemMaxDiscount <= 0
+                        ? itemHasCustomCap
+                          ? "Tope oferta: 0% (Sin desc.)"
+                          : "Tope global: 0% (Sin desc.)"
+                        : itemHasCustomCap
+                        ? `Tope oferta: ${formatPct(
+                            effectiveItemMaxDiscount
+                          )}% · Mín: ${formatPrice(itemMinUnitPrice)}`
+                        : `Mín. permitido: ${formatPrice(
+                            itemMinUnitPrice
+                          )} (${formatPct(effectiveItemMaxDiscount)}% global)`}
                     </span>
                   </div>
                 </div>
@@ -751,7 +930,7 @@ export const DiscountModal = () => {
                         className={`${styles.preset_btn} ${
                           parsedInput === pct ? styles.preset_btn_active : ""
                         }`}
-                        disabled={pct > maxDiscountPercent}
+                        disabled={pct > effectiveItemMaxDiscount}
                         onClick={() => setInputText(String(pct))}
                       >
                         {formatPct(pct)}%
@@ -775,10 +954,13 @@ export const DiscountModal = () => {
                     className={styles.manual_input}
                     value={inputText}
                     onChange={handleInputChange}
+                    disabled={effectiveItemMaxDiscount <= 0}
                     placeholder={
-                      tab === "unit_price"
+                      effectiveItemMaxDiscount <= 0
+                        ? "Descuento bloqueado (0%)"
+                        : tab === "unit_price"
                         ? `Ej: ${Math.round(itemMinUnitPrice)}`
-                        : `0 - ${formatPct(maxDiscountPercent)}`
+                        : `0 - ${formatPct(effectiveItemMaxDiscount)}`
                     }
                   />
                   {tab === "item_percent" && (
@@ -923,10 +1105,25 @@ export const DiscountModal = () => {
               )}
               <div className={styles.ticket_banner_row}>
                 <span>Máximo aplicable sobre el total</span>
-                <span className={styles.min_price_chip}>
+                <span
+                  className={`${styles.min_price_chip} ${
+                    maxRemainingTotalPct <= 0
+                      ? styles.min_price_chip_blocked
+                      : customCapItemsCount > 0
+                      ? styles.min_price_chip_custom
+                      : ""
+                  }`}
+                >
                   Hasta {formatPct(maxRemainingTotalPct)}%
                 </span>
               </div>
+              {customCapItemsCount > 0 && (
+                <div className={styles.ticket_banner_note}>
+                  * Calculado respetando el tope propio de {customCapItemsCount}{" "}
+                  {customCapItemsCount === 1 ? "oferta" : "ofertas"} en el ticket
+                  (límite ponderado: {formatPct(effectiveTicketCapPct)}%).
+                </div>
+              )}
             </div>
 
             <div className={styles.presets_row}>
@@ -1128,7 +1325,9 @@ export const DiscountModal = () => {
 
               <p className={styles.config_hint}>
                 Valor por defecto: <strong>10%</strong>. Podés ingresar
-                cualquier valor entre 0% y 100%.
+                cualquier valor entre 0% y 100%. Si una oferta tiene un{" "}
+                <strong>descuento máximo propio</strong> configurado desde el
+                panel, ese tope tiene prioridad sobre el límite global.
               </p>
             </div>
 
